@@ -1,0 +1,381 @@
+# Anmeldung, Rechte und Kryptografie
+
+Teil des Umsetzungsplans, Übersicht in [Plan.md](../Plan.md). Stand: 22.12.2026. Es ist noch nichts umgesetzt.
+
+## Das Wichtigste
+
+- Einen genormten Post-Quanten-Passwort-Hash gibt es nicht. Vorgeschlagen wird das Verfahren Argon2id mit 64 MiB Speicher, 3 Durchläufen, Parallelität 1 und 256 Bit Ausgabe, dazu ein Zufallswert je Passwort (Salt) und ein geheimer Zusatzschlüssel außerhalb der Datenbank (Pepper). Die Zustimmung des Auftraggebers zu dieser Umsetzung der Vorgabe „Post-Quantum-Hashes“ steht noch aus.
+- Echte Post-Quanten-Verfahren kommen dort zum Einsatz, wo ein Quantenrechner tatsächlich etwas brechen würde: im Schlüsselaustausch der Transportverschlüsselung. Der mitgelieferte Webserver Caddy 2.11.x handelt das hybride Verfahren X25519MLKEM768 standardmäßig aus, und die Adminfläche soll das täglich prüfen.
+- Anmeldung, zweiter Faktor und Passkeys kommen aus einer einzigen Bibliothek, `django-allauth`. Ein zweiter Faktor ist für alle internen Nutzer Pflicht, auch beim Zugang zur Adminfläche.
+- Drei Lücken der Standardwerkzeuge werden gezielt geschlossen: Sitzungsschlüssel liegen nur als Hash in der Datenbank, die Geheimnisse des zweiten Faktors werden verschlüsselt gespeichert, und die IBAN wird verschlüsselt und bleibt über einen Suchwert auffindbar.
+- Vier feste Rollen mit Rollenzuweisung und optionalem Objektbezug gelten ab dem ersten Meilenstein. Mandantenspalte und Datenbankkontext sind ebenfalls von Anfang an vorhanden; ob die Zeilenregeln der Datenbank (Row-Level-Security) sofort eingeschaltet werden, entscheidet ein Vorab-Test.
+- Alle Schlüssel liegen in einer Datei außerhalb der Datenbank. Der Befehl `hv init` erzeugt sie auf der Kommandozeile zusammen mit einem verschlüsselten Schlüsselpaket und einem Notfallblatt; ohne diese Sicherung sind nach einem Serververlust verschlüsselte Felder, zweite Faktoren und Backups verloren.
+- Nichts in diesem Dokument ist gemessen oder getestet. Vor Baubeginn stehen zehn Vorab-Tests an, und dreizehn Fragen an den Auftraggeber sind offen.
+
+## Die Vorgabe „Post-Quantum-Hashes“
+
+Die Vorgabe verlangt, Passwörter mit „Post-Quantum-Hashes“ und eigenem Salt je Nutzer zu speichern. Wörtlich lässt sie sich nicht erfüllen. Dieser Abschnitt erklärt den Grund, den Ersatzvorschlag und die Stellen, an denen die App echte Post-Quanten-Verfahren einsetzt.
+
+**Warum es keinen genormten Post-Quanten-Passwort-Hash gibt.** Ein ausreichend großer Quantenrechner würde die heute üblichen Verfahren mit öffentlichem und privatem Schlüssel brechen, also den Schlüsselaustausch beim Verbindungsaufbau und digitale Signaturen. Genau dafür hat die US-Normungsbehörde NIST die Post-Quanten-Normen FIPS 203, 204 und 205 veröffentlicht; sie ersetzen Schlüsselaustausch und Signaturen [1]. Ein Passwort-Hash ist ein anderes Werkzeug: eine Einwegfunktion, die aus dem Passwort einen nicht umkehrbaren Prüfwert berechnet und keinen privaten Schlüssel hat, den ein Quantenrechner ausrechnen könnte. Deshalb enthält keine dieser Normen einen Passwort-Hash, und „Post-Quantum-Hash“ ist kein Normbegriff.
+
+**Was ein Quantenrechner gegen einen Passwort-Hash ausrichten könnte.** Er könnte das Durchprobieren von Passwörtern höchstens quadratisch beschleunigen und müsste dafür das gesamte Hash-Verfahren samt 64 MiB Arbeitsspeicher im Quantenrechner selbst ausführen [2]. Bei 256 Bit Ausgabe bleiben auch dann rund 128 Bit Sicherheit. Der Schwachpunkt ist das Passwort selbst: Ein kurzes oder häufig benutztes Passwort wird erraten, mit oder ohne Quantenrechner. Dagegen wirken Mindestlänge, Sperrliste, Pepper und der verpflichtende zweite Faktor.
+
+**Was stattdessen vorgeschlagen wird.** Die Vorgabe wird als „quantenresistente Passwortspeicherung nach Stand der Technik (Argon2id, 256 Bit Ausgabe, eigener Salt je Nutzer, Pepper)“ umgesetzt und in `Features.md` und der Sicherheitsdokumentation genau so benannt. Argon2id ist das in RFC 9106 beschriebene speicherharte Verfahren: Jeder Rateversuch kostet den Angreifer Rechenzeit und Arbeitsspeicher [3]. Mit „Post-Quantum-Hash“ zu werben wäre ein falsches Versprechen, und eine exotische Eigenkonstruktion wäre schlechter geprüft als das Standardverfahren. Die Gegenprüfung der Entwürfe hat diese Einordnung als fachlich richtig bestätigt.
+
+**Wo echte Post-Quanten-Verfahren eingesetzt werden.** Die Tabelle ordnet alle kryptografischen Stellen der App ein.
+
+| Einsatzort | Verfahren | Einordnung |
+|---|---|---|
+| Verbindung zwischen Browser und Server | hybrider Schlüsselaustausch X25519MLKEM768 in TLS 1.3 | Echtes Post-Quanten-Verfahren: das klassische X25519 kombiniert mit ML-KEM-768 aus FIPS 203 [4]. Es schützt mitgeschnittene Verbindungen vor späterer Entschlüsselung. |
+| Passwörter | Argon2id, 256 Bit Ausgabe, Salt, Pepper | Ein Post-Quanten-Verfahren ist weder genormt noch nötig. |
+| Verschlüsselte Datenbankfelder, Suchwerte, Pepper | AES-256-GCM und HMAC-SHA-256 | Symmetrisch mit 256 Bit; auch gegen Quantenrechner bleiben rund 128 Bit [5]. |
+| Schlüsselpaket | `age` mit Passphrase | Rein symmetrisch und damit ohne Post-Quanten-Lücke [6]. |
+| Passkeys und TLS-Zertifikate | klassische Signaturen | Bei der Anmeldung kann nichts mitgeschnitten und später entschlüsselt werden, deshalb ist das unkritisch. Post-Quanten-Zertifikate gibt es im Web noch nicht. Die Dokumentation nennt beides offen. |
+
+**Ausstehende Entscheidung.** Der Auftraggeber hat dieser Umsetzung noch nicht zugestimmt. Bis dahin ist sie Planungsstand, und in `Features.md` bleibt der Punkt als offen markiert. Stimmt er nicht zu, muss vor Baubeginn geklärt werden, welches Verfahren gemeint ist; ein genormtes steht nicht zur Wahl.
+
+## Versionen und Bibliotheken
+
+| Baustein | Festlegung | Hinweis |
+|---|---|---|
+| Django | Entwicklung auf 6.1.x, Version 1.0 auf 6.2 LTS (erwartet April 2027) | Sicherheitsupdates gibt es für 6.1 bis Dezember 2027, für 6.2 LTS bis April 2030 [7][8]. Aktuell ist 6.1.4 vom 02.12.2026; ältere 6.1-Stände sind wegen einer SQL-Injection hoher Schwere ausgeschlossen [9]. |
+| Python | 3.14 als Basis, 3.15 nur in der automatischen Prüfung | Django 6.2 unterstützt Python 3.12 bis 3.15 [8]. |
+| PostgreSQL | 18 festgeschrieben, 19 wird mitgetestet | Django 6.2 verlangt mindestens PostgreSQL 16 [8]. |
+| Datenbanktreiber | `psycopg` 3 (Stand 3.3.10) mit den Extras `binary` und `pool` | Kein `psycopg2`; die Django-Dokumentation führt es als Abkündigungskandidaten. |
+| Anmeldung, zweiter Faktor | `django-allauth` 65.23.3 mit Extra `mfa` | Zieht `fido2` 2.3.0 und `qrcode` 8.3.1 nach [10]. |
+| Passwort-Hash | `argon2-cffi` 25.1.0 mit `argon2-cffi-bindings` 26.2.0 | Bindet Argon2 an Django an. |
+| Feldverschlüsselung | `cryptography` 51.0.1 | Liefert AES-256-GCM für das eigene Modellfeld. |
+| HTML-Bereinigung | `nh3` 0.3.8 | Für Texte in Nutzervorlagen. |
+| PDF-Erzeugung | WeasyPrint mindestens 70.0 | Ältere Stände hatten Lücken im Ressourcenlader [11]. |
+| Webserver | Caddy, neueste 2.11.x, offizielles Image, per Digest festgeschrieben | Stand der Recherche ist 2.11.9. |
+| Schlüsselpaket | Programm `age` | Gelesen wurde die Dokumentation zu Version 1.3.0 [6]. |
+
+Die Tabelle nennt, was dieser Planteil braucht; Dienste und Images stehen in [01 Architektur und Datenmodell](01-architektur-und-datenmodell.md) und [04 Betrieb, Backup und Wiederherstellung](04-betrieb-backup-wiederherstellung.md). LTS bezeichnet eine Langzeitversion mit verlängerter Versorgung mit Sicherheitsupdates. Die 6er-Reihe von Django wird gebraucht, weil sie seit 6.0 die Middleware für die Content Security Policy und eine Schnittstelle für Hintergrundaufgaben mitbringt und seit 6.1 Einmalwerte (Nonces) in den Vorlagen der Adminfläche unterstützt. Laut Release-Prozess fallen in einer LTS-Version keine Übergangshilfen weg, der Wechsel von 6.1 auf 6.2 ist also klein. Sobald Vorabversionen von 6.2 erscheinen, läuft die Testsuite zusätzlich dagegen. 6.2 ist die letzte LTS-Version nach altem Schema; danach erscheint eine Version pro Jahr mit je drei Jahren Sicherheitsupdates, und das Projekt wechselt planmäßig 2029 auf die dann aktuelle Jahresversion. Verworfen wurden: auf 6.2 warten (Monate Stillstand ohne Gewinn), 5.2 LTS (keine eingebaute Content Security Policy, Ende April 2028) und dauerhaft 6.1.
+
+Nutzer- und Mandantenkontext werden in der Datenbank ausschließlich transaktionslokal gesetzt, also so, dass sie mit dem Ende der Transaktion verfallen. Bei wiederverwendeten Verbindungen würden sitzungsweite Einstellungen sonst in die nächste Anfrage durchsickern [12]. Djangos Verbindungspool setzt `psycopg` mit dem Extra `pool` und `CONN_MAX_AGE=0` voraus.
+
+## Passwortspeicherung
+
+| Merkmal | Festlegung |
+|---|---|
+| Verfahren | Argon2id |
+| Speicher | 65536 KiB (64 MiB) |
+| Durchläufe | 3 |
+| Parallelität | 1 |
+| Ausgabe | 32 Byte (256 Bit) |
+| Salt | je Passwort neu, 128 Bit Entropie; Django erzeugt ihn bei jedem Setzen eines Passworts und speichert ihn mit allen Parametern im Hash-Text |
+| Pepper | 32 Byte, liegt im Schlüsselbund außerhalb der Datenbank |
+| Kennung im Hash-Text | `argon2id_p1`; p1 steht für Pepper Nummer 1 |
+
+Eine eigene, kleine Hasher-Klasse erweitert Djangos `Argon2PasswordHasher` und ist der einzige Eintrag in `PASSWORD_HASHERS`; Altbestände gibt es nicht. Djangos Standardwerte für Argon2 sind 2 Durchläufe, 102400 KiB und Parallelität 8, also 100 MiB und 8 Threads je Anmeldung [13]. Das ist für kleine Server zu schwer. 64 MiB mit 3 Durchläufen entspricht dem sparsameren Profil aus RFC 9106, dort mit Parallelität 4 [3], und liegt deutlich über dem Minimum von OWASP, einer Organisation für Websicherheit [14]. Die Forderung „eigener Salt je Nutzer“ erfüllt Django ohne eigenen Code. Bei jeder erfolgreichen Anmeldung vergleicht Django Kennung und Parameter und speichert den Hash bei Abweichung neu; so wirken spätere Parameteränderungen ohne Zutun der Nutzer. Verworfen wurden Djangos Standardparameter, die Verfahren scrypt, bcrypt und PBKDF2 (schwächer oder nicht speicherhart) und eine eigene Argon2-Anbindung an Django vorbei.
+
+Ziel sind 250 bis 500 ms je Hash; gemessen ist das nicht. Ein Kalibrierbefehl misst bei der Einrichtung die Dauer und passt nur die Durchläufe an. Ein Systemcheck verweigert den Start unter 19456 KiB, 2 Durchläufen und Parallelität 1, dem Minimum von OWASP. Ein Sparprofil mit genau diesen Werten ist nur für Systeme unter 1 GB RAM gedacht und liegt damit unter dem geplanten Minimum von 2 GB; ob es gebaut wird, hängt an der noch ausstehenden Zustimmung des Auftraggebers zu diesem Minimum.
+
+**Pepper.** Dieselbe Klasse normalisiert das Passwort nach Unicode NFKC und bildet vor Argon2 eine schlüsselabhängige Prüfsumme (HMAC-SHA-256) mit dem Pepper; das Ergebnis geht als Hex-Text in Argon2. Wer nur die Datenbank oder ein Datenbank-Backup erbeutet, kann die Hashes ohne Pepper nicht angreifen. NIST empfiehlt eine solche zusätzliche Schlüsselschicht, und der OWASP-Leitfaden zur Passwortspeicherung behandelt sie [14]. Zwei Grenzen gehören dazu: Der Pepper lässt sich nicht ohne Mitwirkung der Nutzer wechseln, und sein Verlust erzwingt das Zurücksetzen aller Passwörter, was per Kommandozeile möglich ist. Verworfen wurden der Geheimnis-Parameter von Argon2 (in `argon2-cffi` nicht bequem erreichbar), eine zusätzlich verschlüsselte Hash-Spalte (deutlich mehr Eigenbau) und der Verzicht auf den Pepper.
+
+**Schutz des Arbeitsspeichers.** Django berechnet auch für unbekannte Anmeldenamen einen Hash, damit die Antwortzeit nichts verrät. Jeder anonyme Besucher kann also 64 MiB belegen lassen. Eine Sperre (Semaphor) in der Hasher-Klasse lässt deshalb je Prozess des Dienstes `web` genau einen Hash gleichzeitig zu; wartet eine Anfrage länger als 10 Sekunden, antwortet die App mit dem Status 503 und `Retry-After`. Die Spitze liegt damit bei 64 MiB je Prozess, bei zwei Prozessen bei 128 MiB. Der Durchsatz von zwei bis drei Anmeldungen pro Sekunde ist eine Schätzung und reicht für die Zielgröße. Die Parameter zu senken, statt die Gleichzeitigkeit zu begrenzen, würde alle Hashes dauerhaft schwächen.
+
+**Passwortregeln.** Die Regeln folgen der NIST-Richtlinie SP 800-63B-4 [15].
+
+| Regel | Festlegung |
+|---|---|
+| Mindestlänge für interne Nutzer | 12 Zeichen, weil der zweite Faktor Pflicht ist |
+| Mindestlänge ohne zweiten Faktor | 15 Zeichen; betrifft später das Portal |
+| Obergrenze | keine unter 64 Zeichen, keine Kürzung |
+| Zusammensetzung | keine Zeichenregeln; Djangos Prüfung gegen rein numerische Passwörter entfällt |
+| Wechsel | kein Wechselzwang; nur bei Verdacht, auslösbar durch den Administrator |
+| Sperrliste | Djangos mitgelieferte Liste mit 20.000 Einträgen und Prüfung auf Ähnlichkeit zu E-Mail und Namen; kein Online-Abgleich |
+| Komfort | Einfügen aus Passwortmanagern erlaubt, keine Sicherheitsfragen |
+| Fehlversuche | Drosselung auf 5 je 5 Minuten und Konto, keine harte Sperre |
+
+NIST verlangt 15 Zeichen bei Anmeldung mit nur einem Faktor und mindestens 8 mit zweitem Faktor; 12 liegt bewusst darüber. Ein Online-Dienst für geleakte Passwörter widerspräche der Datensparsamkeit. In einem Punkt weicht der Plan ab: NIST begrenzt aufeinanderfolgende Fehlversuche je Konto auf höchstens 100. Geplant ist Drosselung statt Sperre, weil eine Sperre Angreifern erlaubt, den Administrator auszusperren.
+
+## Anmeldung, zweiter Faktor und Passkeys
+
+`django-allauth` deckt in einem Paket Anmeldung, zeitbasierte Einmalcodes aus einer Authenticator-App (TOTP), Wiederherstellungscodes, Passkeys, erneute Anmeldung, Ratenbegrenzung und Sitzungsliste ab. Ein Passkey ist ein an Gerät oder Passwortmanager gebundener Schlüssel nach dem Standard WebAuthn, den der Nutzer per Fingerabdruck, Gesicht oder Geräte-PIN freigibt. Installiert werden nur die Teile `allauth`, `allauth.account`, `allauth.mfa` und `allauth.usersessions`, nicht `socialaccount`, `headless` und `idp`; die meisten Sicherheitsmeldungen des Jahres 2026 betreffen die nicht installierten Teile. Der Preis sind sehr häufige Releases mit Sicherheitshinweisen, vier allein im Dezember 2026, die zeitnah eingespielt werden müssen [10]. Verworfen wurden `django-two-factor-auth` 1.18.1 (letztes Release September 2025, nur bis Django 5.2 deklariert, kein Passkey-Login), `django-mfa2` 3.2.2 (nur bis Django 5.2 deklariert) und ein Eigenbau. `django-otp` 1.8.1 mit `django-otp-webauthn` 0.10.3 ist gepflegt, besteht aber aus zwei Paketen, das zweite im Beta-Status; das wäre der Rückfall, falls `django-allauth` ausfällt.
+
+| Einstellung | Festlegung |
+|---|---|
+| Anmeldename | E-Mail-Adresse, kein Benutzername |
+| Selbstregistrierung (`ACCOUNT_SIGNUP_ENABLED`), Anmeldung per E-Mail-Code, „angemeldet bleiben“, „diesem Browser vertrauen“ | aus |
+| Schutz vor dem Ausforschen vorhandener Konten | an |
+| Anmeldepflicht | Djangos `LoginRequiredMiddleware`; jede Ansicht ist standardmäßig geschützt |
+| Zweiter Faktor | Pflicht für alle internen Nutzer; Wiederherstellungscodes allein zählen nicht |
+| Faktorarten (`MFA_SUPPORTED_TYPES`) | `totp` mit 6 Stellen, 30 Sekunden und Toleranz 1 Zeitschritt; `webauthn`; `recovery_codes` |
+| Passkey-Login | an (`MFA_PASSKEY_LOGIN_ENABLED`); Passkey-Registrierung ohne Konto aus |
+| Nutzerverifikation bei WebAuthn | als zweiter Faktor „preferred“, beim Passkey-Login immer |
+| Wiederherstellungscodes | 10 Codes mit 8 Ziffern, Anzeige genau einmal (`MFA_RECOVERY_CODES_SHOW_ONCE`) |
+| Erneute Anmeldung vor heiklen Aktionen | Frist 300 Sekunden, mit Passwort oder zweitem Faktor, nicht per E-Mail-Code |
+| Ratenbegrenzung je IP-Adresse | 30 Anmeldungen, 10 Fehlversuche und 10 Passkey-Logins je Minute |
+| Ratenbegrenzung je Konto oder Nutzer | 5 Fehlversuche je 5 Minuten; 10 erneute Anmeldungen je Minute |
+
+`django-allauth` kennt keine eingebaute Pflicht zum zweiten Faktor. Eine eigene Middleware von geschätzt 15 Zeilen leitet interne Nutzer ohne TOTP oder Passkey auf die Einrichtung um; sie prüft auch die Absolutgrenze der Sitzung und die Nutzerart. Für den Notfall gibt es die Administrator-Aktion „zweiten Faktor zurücksetzen“ mit erneuter Anmeldung und einen Kommandozeilenbefehl für den Fall, dass der einzige Administrator alle Faktoren verloren hat; beides wird protokolliert. Konten entstehen so:
+
+1. Der Administrator legt das Konto mit E-Mail-Adresse und Rollenzuweisung an. Die Adresse gilt als bestätigt, damit die App ohne E-Mail-Versand funktioniert.
+2. Die App erzeugt einen einmaligen, befristeten Einrichtungslink auf Basis von Djangos Token zum Zurücksetzen des Passworts. Er wird angezeigt oder per E-Mail verschickt.
+3. Die Person setzt über den Link ihr Passwort selbst. Der Administrator setzt nie ein Passwort.
+4. Nach der ersten Anmeldung richtet die Person einen zweiten Faktor ein. Empfohlen sind zwei Faktoren je Nutzer, ein Passkey und TOTP.
+5. Die App zeigt die Wiederherstellungscodes genau einmal an.
+
+**Passkey und TOTP.** Der Passkey ist das empfohlene Verfahren, weil NIST ihn als resistent gegen Phishing einstuft und TOTP nicht. Passkeys brauchen aber HTTPS mit einem Zertifikat, dem das Gerät vertraut, und einen Domainnamen; IP-Adressen sind als Kennung nicht erlaubt, und ein Wechsel des Hostnamens entwertet alle Passkeys [16]. Im Heimnetz mit interner Zertifizierungsstelle funktionieren sie nur, wenn die Geräte dieser Stelle vertrauen. Deshalb bleibt TOTP immer verfügbar, und der Hostname wird bei der Einrichtung festgelegt und als unveränderlich dokumentiert. Die Toleranz von einem Zeitschritt verhindert, dass ein verspätet getippter Code das Limit für Fehlversuche aufzehrt; die Wiederverwendung eines Codes verhindert `django-allauth` über einen Eintrag im Zwischenspeicher. Verworfen wurden nur TOTP (anfällig für Phishing), nur Passkeys (scheitert im Heimnetz) sowie SMS oder E-Mail als zweiter Faktor.
+
+**Geheimnisse des zweiten Faktors.** `django-allauth` bietet zwei Einhängepunkte zum Ver- und Entschlüsseln, die im Standard den Text unverändert zurückgeben; ohne Eigenleistung lägen TOTP-Geheimnisse im Klartext in der Datenbank [10]. Ein eigener Adapter ruft dort die Feldverschlüsselung der App auf, und ein Test prüft, dass in der Tabelle der Faktoren kein Geheimnis im Klartext steht. Öffentliche Schlüssel von Passkeys brauchen keine Verschlüsselung. Als Restrisiko liegt das noch nicht aktivierte Geheimnis während der TOTP-Einrichtung kurz in den Sitzungsdaten.
+
+**Wiederherstellungscodes.** `django-allauth` speichert keine Einzelcodes, sondern leitet sie per HMAC aus einem Startwert (Seed) ab und merkt verbrauchte Codes in einer Bitmaske [10]. Der Seed wird wie das TOTP-Geheimnis mit AES-256-GCM verschlüsselt. Das weicht bewusst von der Forderung „nur gehasht speichern“ ab und wird in der Sicherheitsdokumentation ausgewiesen. Eine Ablage als Hash wäre ein Eingriff in fremden Sicherheitscode mit dauerhafter Pflege. Gegen einen Angreifer mit Datenbankzugriff schützt der verschlüsselte Seed gleich gut, und wer Datenbank und Schlüsselbund hat, kann ohnehin jedes TOTP-Geheimnis entschlüsseln. Fehlversuche bei Codes zählen auf das Limit für fehlgeschlagene Anmeldungen.
+
+**Ratenbegrenzung.** Es gelten nur die eingebauten Limits von `django-allauth` mit ihren Standardwerten. Sie brauchen einen Zwischenspeicher, den alle Prozesse des Dienstes `web` teilen; der prozesslokale Standard würde bei zwei Prozessen die Limits und den Schutz gegen wiederverwendete TOTP-Codes aushebeln. Verwendet wird Djangos Datenbank-Cache in einer eigenen Tabelle, die von Änderungshistorie und Mandantentrennung ausgenommen ist. `ALLAUTH_TRUSTED_PROXY_COUNT` steht im mitgelieferten Aufbau auf 1 und ist einstellbar, falls ein weiterer Proxy davor sitzt; sonst sieht die App nur die Adresse des Proxys oder vertraut einer fälschbaren Angabe. Größen- und Zeitlimits für Anfragen setzen Caddy und der Anwendungsserver Gunicorn im Dienst `web`. Verworfen wurden `django-axes` 9.1.1 (doppelt zu `django-allauth`), `django-ratelimit` 4.1.0 (letztes Release 2023), ein Redis-Dienst und die Ratenbegrenzung von Caddy, die ein Zusatzmodul braucht.
+
+**Erneute Anmeldung.** Eine gekaperte Sitzung allein darf keine folgenschweren Aktionen auslösen. Die erneute Anmeldung ist Pflicht vor Änderungen an Passwort, E-Mail-Adresse und Faktoren, vor Nutzer- und Rollenverwaltung, vor dem Zurücksetzen eines zweiten Faktors, vor dem Export von Massendaten, vor Löschläufen und später vor Bankaufträgen und Zahlungsfreigaben. Eigene Ansichten nutzen dafür die vorhandene Funktion von `django-allauth`.
+
+## Sitzungen
+
+Django legt den Sitzungsschlüssel im Klartext in der Datenbank ab [17], und `allauth.usersessions` speichert ihn zusätzlich im Klartext in einer eigenen Tabelle samt IP-Adresse und Browserkennung [10]. Ein Datenbank- oder Backup-Leck würde damit übernehmbare Sitzungen liefern. Geplant ist deshalb: Im Cookie steht ein Zufallswert aus Djangos Erzeuger mit rund 165 Bit, und serverseitig wird überall nur dessen SHA-256 verwendet, gekürzt auf 40 Hex-Zeichen (160 Bit). Die Umsetzung besteht aus zwei kleinen Teilen von zusammen geschätzt 25 Zeilen. Eine Unterklasse der Datenbank-Sitzungsablage erzeugt bei neuen Sitzungen den Zufallswert, merkt ihn sich und liefert den Hash als Schlüssel. Eine Unterklasse der Sitzungs-Middleware hasht den Cookie-Wert beim Eingang und setzt beim Schreiben des Cookies wieder den Zufallswert ein. Weil der Hash vor der Ablage entsteht, sehen Django, `django-allauth`, die Aufräumbefehle und die Änderungshistorie nur den Hash, und er dient dort als Sitzungskennung.
+
+Dieser Entwurf greift in Djangos Sitzungs-Middleware ein und gilt als unsicher, bis Vorab-Test S1 bestanden ist. Tests prüfen bei jedem Update, dass kein Datenbankwert dem Cookie gleicht und dass Schlüsselwechsel bei der Anmeldung, Abmelden, Widerruf und Aufräumen funktionieren. Der Rückfall ist ein eigenes Sitzungsmodell mit eigener Sitzungsliste anstelle von `allauth.usersessions`. Verworfen wurden signierte Cookie-Sitzungen (kein serverseitiger Widerruf) und Sitzungen im Zwischenspeicher (kein Redis vorgesehen).
+
+| Merkmal | Festlegung |
+|---|---|
+| Cookie | `__Host-sessionid` mit `Secure`, `HttpOnly`, `SameSite=Lax`, Pfad `/`, ohne Domain; endet mit dem Schließen des Browsers |
+| Leerlaufgrenze | 30 Minuten (`SESSION_COOKIE_AGE` 1800, Speichern bei jeder Anfrage) |
+| Absolutgrenze | 12 Stunden ab der Anmeldung |
+| Schlüsselwechsel | neuer Sitzungsschlüssel bei jeder Anmeldung (Django-Standard) |
+| Widerruf | Nutzer beenden eigene Sitzungen über die Sitzungsliste. Der Administrator hat die Aktion „alle Sitzungen dieses Nutzers beenden“. Ein Passwortwechsel beendet alle anderen Sitzungen. |
+| Aufräumen | täglich mit `clearsessions` und `clear_usersessions` |
+
+Beide Grenzen sind in engen Schranken einstellbar; die Zahlen sind Erfahrungswerte. Rechte werden je Anfrage frisch ermittelt und nicht in der Sitzung zwischengespeichert, deshalb wirken eine Rollenänderung und das Deaktivieren eines Kontos ab der nächsten Anfrage. `Lax` statt `Strict` ist nötig, damit Links aus E-Mails funktionieren; alle zustandsändernden Anfragen laufen als POST mit Schutz gegen untergeschobene Anfragen. Die App enthält keine Seiten, die sich selbst regelmäßig neu laden, weil die Leerlaufgrenze sonst nie greift. Die Sitzungsliste zeigt die volle IP-Adresse nur für die Lebensdauer der Sitzung, das Protokoll der Sicherheitsereignisse speichert gekürzte Adressen.
+
+## Rollen und Rechte mit Objektbezug
+
+**Nutzermodell.** Die App verwendet von der ersten Migration an ein eigenes Nutzermodell, weil Django den Tausch später praktisch nicht mehr zulässt. Es enthält die E-Mail-Adresse als Anmeldename, die Art (intern oder Portal), den Mandanten, eine optionale Verknüpfung zum Kontakt und ein optionales Ablaufdatum, das später die Nur-Lese-Rolle für Prüfer trägt. Das Django-Merkmal `is_superuser` umgeht jede Rechteprüfung und wird im Normalbetrieb nicht vergeben. Es bleibt einem per Kommandozeile angelegten Notfallkonto vorbehalten, und der Selbstprüfbefehl warnt, wenn solche Konten existieren.
+
+**Rollen.** Stufe 1 hat vier feste Rollen. Sie sind als Django-Gruppen angelegt und werden per Datenmigration mit Rechten gefüllt; eine Person kann mehrere Rollen haben, und der erste Nutzer erhält Administrator und Verwalter.
+
+| Rolle | Umfang |
+|---|---|
+| Administrator | Nutzer und Rollen, Einstellungen, Backup- und Schlüsselstatus, Änderungshistorie, Löschläufe, Zugang zur Adminfläche. Von sich aus keine Fachrechte. |
+| Verwalter | Alle Fachfunktionen einschließlich Verträgen, Vorlagen, Abrechnung und Buchhaltung. |
+| Buchhaltung | Buchungen, Zahlungsverkehr, Mahnungen, Auswertungen. Stammdaten und Verträge nur lesend. |
+| Lesend | Alles Fachliche ansehen, nichts ändern. |
+
+Zu Djangos Rechten je Modell (ansehen, anlegen, ändern, löschen) kommen wenige Funktionsrechte: Massendaten exportieren, Bankdaten im Klartext sehen, Periode festschreiben, Änderungshistorie einsehen, Nutzer verwalten und Vorlagen bearbeiten. Für Stufe 2 ist „Zahlung freigeben“ getrennt vom Erfassen vorbereitet, als Grundlage für das Vier-Augen-Prinzip. Frei definierbare Rollen folgen in Stufe 2; ein Rolleneditor in Stufe 1 und das Zweierschema „Administrator und Nutzer“ wurden verworfen.
+
+**Objektbezug.** Objekt meint hier das verwaltete Haus oder die Liegenschaft. Eine Tabelle Rollenzuweisung mit Nutzer, Rolle und optionalem Objekt ersetzt die direkte Gruppenmitgliedschaft; ein leeres Objekt bedeutet alle Objekte. Ein eigenes Authentifizierungs-Backend beantwortet Djangos Rechteprüfung aus diesen Zuweisungen, und jedes Fachmodell nennt den Weg zu seinem Objekt. Listen holen ihre Daten über eine einzige Funktion „sichtbar für Nutzer“, und alle Ansichten nutzen denselben Baustein für Recht und Sichtbereich. Die Oberfläche in Stufe 1 bietet „alle Objekte“ oder eine Auswahl. Ein Test geht alle Ansichten durch und schlägt fehl, wenn eine kein Recht deklariert. Weil alle Zugriffe über diese zwei Stellen laufen, ändern spätere Erweiterungen wie Mandanten, Buchungskreise und Portal nur das Backend und die Sichtbarkeitsfunktion. Verworfen wurden `django-guardian` 3.5.4 (eine Rechtezeile je Objekt und Nutzer), `rules` 3.5 (letztes Release 2024) und globale Gruppen ohne Objektbezug.
+
+**Adminfläche.** Sie dient nur Betreiberaufgaben: Nutzer, Rollen, Änderungshistorie, Sicherheitsereignisse, Backup- und Schlüsselstatus, Löschläufe. Ihre Anmeldung wird auf die normale Anmeldung umgeleitet, damit Pflicht zum zweiten Faktor und Ratenbegrenzung auch dort gelten; Djangos eigener Admin-Login wäre sonst gegen Durchprobieren ungeschützt [10]. Zugang hat nur die Rolle Administrator. Historie und Sicherheitsereignisse sind schreibgeschützte Ansichten, und Fachdaten lassen sich dort nicht löschen. Die Startseite zeigt Warnungen: kein externes Backup-Ziel, Schlüsselpaket veraltet, Selbstprüfung fehlgeschlagen, TLS-Prüfung rot. Das Zusatzmodul `admindocs` wird nicht installiert.
+
+## Vorbereitung auf Mandanten und Portal
+
+Mandant bedeutet die Verwaltungsfirma; der Buchungskreis ist das Objekt oder die Gemeinschaft. Mandantentrennung und Objektbezug der Rollen sind deshalb zwei getrennte Mechanismen. Stufe 1 legt genau einen Mandanten an, bereitet die Trennung aber ab dem ersten Meilenstein vor. Jede Fachtabelle und die Tabellen der Änderungshistorie erhalten eine Pflichtspalte Mandant, die die Datenbank aus dem Kontext füllt; eindeutige Schlüssel schließen sie ein. Eine Middleware nach der Authentifizierung öffnet selbst die Transaktion um die Anfrage und setzt darin transaktionslokal Nutzer, Mandant und Quelle; Djangos Einstellung `ATOMIC_REQUESTS` reicht dafür nicht, weil sie die Middleware nicht umschließt. Der Dienst `worker` und die Kommandozeile setzen denselben Kontext über dieselbe Funktion.
+
+Row-Level-Security bedeutet, dass die Datenbank selbst je Zeile prüft, ob sie zum Mandanten des Kontexts gehört. Geplant ist je Fachtabelle eine Regel für Lesen und Schreiben, erzeugt im selben Schritt wie die Auslöser der Änderungshistorie; ohne Kontext sieht die Anmelderolle `hv_app` nichts. Ausgenommen sind Nutzer-, Sitzungs-, Zwischenspeicher-, Anmelde- und Framework-Tabellen, weil sie vor der Anmeldung gebraucht werden. Der Selbstprüfbefehl stellt sicher, dass `hv_app` weder Eigentümerin der Tabellen noch Superuser ist und die Regeln nicht umgehen darf, denn für Eigentümer und Superuser gelten sie nicht [12]. Der Nutzen: Die App braucht keinen Mandantenfilter in jeder Abfrage, und auch handgeschriebene Abfragen sind erfasst. Ob die Regeln sofort eingeschaltet werden, entscheidet Vorab-Test S4. Fällt er negativ aus, bleiben Spalte und Kontext, und die Regeln folgen in Stufe 2. Verworfen wurden eine Datenbank je Mandant, das Paket `django-rls` 2.0.1 (Beta, nur bis Django 6.0 deklariert) und reine Filter in der Anwendung, bei denen ein vergessener Filter ein Datenleck ist.
+
+Portalnutzer werden später dasselbe Nutzermodell mit der Art „Portal“ verwenden. Schon jetzt verlangen alle internen Ansichten die Art „intern“, geprüft in derselben Middleware wie die Pflicht zum zweiten Faktor. Das Portal bekommt einen eigenen Adressbereich mit eigenen Ansichtsklassen, deren Datenzugriff zwingend über Kontakt und Vertrag läuft. Portalnutzer erhalten nie Zugang zur Adminfläche und nie interne Rollen. Ob das Portal einen zweiten Faktor verlangt, wird mit dem Portal entschieden; ohne ihn gilt die Mindestlänge von 15 Zeichen. Mehr wird in Stufe 1 nicht gebaut. Verworfen wurden eine eigene Portal-Anwendung mit eigener Datenbank und Portal-Rechte über die internen Rollen.
+
+## Feldverschlüsselung und Schlüsselverwaltung
+
+Ein eigenes Modellfeld von geschätzt 40 Zeilen verschlüsselt einzelne Spalten mit AES-256-GCM und zufälligem 96-Bit-Einmalwert. Gespeichert werden Formatversion, Schlüsselnummer, Einmalwert und Chiffrat; der Name von Tabelle und Spalte wird als Zusatzdaten eingebunden, damit ein Chiffrat nicht unbemerkt in eine andere Spalte verschoben werden kann.
+
+| Daten | Behandlung |
+|---|---|
+| IBAN bei Kontakten, Bankkonten, Mandaten und als Gegenkonto importierter Umsätze | verschlüsselt, mit Suchwert und maskierter Anzeige |
+| Steuer-ID und Steuernummer von Personen; TOTP-Geheimnisse und Seed der Wiederherstellungscodes | verschlüsselt |
+| Zugangsdaten in der Datenbank (SMTP-Passwort, in Stufe 2 Bankzugang) | verschlüsselt; eine Bank-PIN wird standardmäßig gar nicht gespeichert |
+| Besonders sensible Daten aus Selbstauskünften | später verschlüsselt |
+| Namen, Anschriften, Telefon, E-Mail | Klartext, weil danach gesucht und sortiert wird |
+| Ausweisnummern | werden nicht gespeichert |
+| Archivierte Originaldateien wie Kontoauszüge | Klartext; ihr Schutz hängt an Platten- und Backup-Verschlüsselung |
+
+Die Feldverschlüsselung schützt bei einem Datenbank-Leck, bei SQL-Injection und bei einem entwendeten Datenbankabzug. Gegen einen Angreifer mit Zugriff auf Server und Schlüsselbund schützt sie nicht. Verworfen wurden Fernet aus `cryptography` (nur AES-128), die Verschlüsselung der ganzen Datenbank in der App, die Datenbankerweiterung pgcrypto (der Schlüssel wandert in Abfragen und Protokolle) und Fremdpakete für verschlüsselte Felder.
+
+**IBAN mit Suchwert.** Neben der verschlüsselten IBAN stehen zwei Spalten: ein Suchwert, auch Blindindex genannt, als HMAC-SHA-256 der normalisierten IBAN mit eigenem Schlüssel (32 Byte, indiziert), und eine maskierte Anzeige mit den letzten vier Stellen. Der Zahlungsabgleich berechnet den Suchwert der Gegenkonto-IBAN und sucht auf Gleichheit. Ohne den Suchschlüssel lässt der Suchwert keinen Rückschluss zu; sichtbar bleibt nur, dass zwei Zeilen dieselbe IBAN haben. Den Klartext sieht nur, wer das Recht „Bankdaten im Klartext sehen“ hat, und jeder Abruf wird protokolliert.
+
+**Schlüsselbund.** Alle Schlüssel liegen in einer Datei außerhalb der Datenbank, als Docker-Secret eingebunden, nur für den Nutzer der App lesbar und nie in Umgebungsvariablen oder Protokollen. Sie enthält voneinander unabhängige Zufallsschlüssel je Zweck mit Nummer: Pepper, Feldschlüssel, Suchschlüssel, Djangos `SECRET_KEY` samt Vorgängern, dazu den Signaturschlüssel der Prüfpunkte und das Backup-Passwort aus den anderen Planteilen. Getrennte Schlüssel lassen sich einzeln wechseln. Ein Passwort beim Start gibt es nicht, weil es unbeaufsichtigte Neustarts nach einem Stromausfall verhindern würde; der Schutz der Datei ist Aufgabe der Plattenverschlüsselung. Der Schlüsselbund liegt nicht im Backup, weil das Backup-Passwort selbst darin steht. Verworfen wurden ein Hauptschlüssel mit abgeleiteten Unterschlüsseln, Schlüssel in der Datenbank, Umgebungsvariablen und ein externer Schlüsseldienst.
+
+**Schlüsselpaket und Notfallblatt.** Die einzige weitere Kopie des Schlüsselbunds entsteht so:
+
+1. Der Betreiber führt auf dem Server `hv init` aus. Der Befehl erzeugt den Schlüsselbund mit allen Geheimnissen; nichts davon entsteht stillschweigend beim Start oder im Browser.
+2. Der Befehl erstellt mit dem Programm `age` das Schlüsselpaket: den Schlüsselbund als Datei im age-Format, verschlüsselt mit einer erzeugten Passphrase aus mindestens 8 Wörtern. Die Datei ist im Notfall ohne die App lesbar [6].
+3. Der Befehl gibt das Notfallblatt aus, eine Druckseite mit Installationsname, Datum, Schlüsselnummern, Passphrase, dem Schlüsselpaket als QR-Code, der Wiederherstellungsanleitung und einem Prüfcode.
+4. Der Einrichtungsassistent im Browser lässt sich nur diesen Prüfcode bestätigen und geht ohne Bestätigung nicht weiter.
+5. Nach jeder Schlüsseländerung erzeugt `hv keys export` ein neues Paket. Bis dahin zeigt die Adminfläche eine Dauerwarnung; sie nennt auch das Datum des letzten Exports.
+
+Die Einrichtung sagt klar, was ein Verlust bedeutet: Ohne Feldschlüssel sind verschlüsselte Felder verloren und alle Nutzer müssen den zweiten Faktor neu einrichten, ohne Pepper müssen alle Passwörter zurückgesetzt werden, ohne Backup-Passwort sind die Backups unlesbar. Papier im Tresor ist für wenig versierte Betreiber die robusteste Sicherung; die Datei allein ist ohne Passphrase wertlos und kann digital verwahrt werden. Verworfen wurden ein eigenes Dateiformat, nur Datei oder nur Papier und die Verschlüsselung an einen öffentlichen Schlüssel. Der weitere Ablauf steht in [04 Betrieb, Backup und Wiederherstellung](04-betrieb-backup-wiederherstellung.md).
+
+**Schlüsselwechsel.** Gewechselt wird bei Anlass, etwa bei Verdacht oder wenn eine Person mit Serverzugriff ausscheidet, nicht nach Kalender. Jedes Chiffrat und jeder Hash trägt seine Schlüsselnummer, deshalb können alter und neuer Schlüssel nebeneinander bestehen. Jeder Wechsel wird protokolliert und verlangt einen neuen Export des Schlüsselpakets. Der Befehl zum Neuverschlüsseln muss nach einem Abbruch wiederaufnehmbar sein und hat einen eigenen Test.
+
+| Schlüssel | Ablauf des Wechsels |
+|---|---|
+| Feldschlüssel | Neue Nummer anlegen; ein Befehl verschlüsselt alle Felder in kleinen Schritten neu und berechnet die Suchwerte neu. Danach wird der alte Schlüssel entfernt. |
+| Pepper | Neue Hasher-Klasse `argon2id_p2` an erster Stelle, die alte bleibt in der Liste. Umgehasht wird je Nutzer bei der nächsten Anmeldung; die Adminfläche zeigt die verbleibenden Konten, und Nachzügler müssen nach einer Frist ihr Passwort wechseln. |
+| `SECRET_KEY` | Über Djangos `SECRET_KEY_FALLBACKS`; laufende Sitzungen bleiben gültig. |
+
+## Websicherheit
+
+**Content Security Policy.** Das ist eine Vorgabe an den Browser, welche Skripte und Ressourcen eine Seite laden darf; sie begrenzt den Schaden eingeschleuster Inhalte. Verwendet wird Djangos eingebaute Middleware, von Anfang an durchsetzend und nicht nur beobachtend, ohne Berichts-Endpunkt.
+
+| Bereich | Regel |
+|---|---|
+| Standard | nichts erlaubt |
+| Skripte und Stile | nur eigene Herkunft und Einmalwert (Nonce) |
+| Bilder | eigene Herkunft und `data:` für den QR-Code der TOTP-Einrichtung |
+| Schriften, Verbindungen, Formularziele | nur eigene Herkunft |
+| Einbettung durch fremde Seiten, Basis-URL, Plugins | nicht erlaubt |
+| Ausgelieferte Uploads | eigene Richtlinie „nichts, Sandbox“ |
+
+Eigene Vorlagen enthalten keine Inline-Skripte, keine Inline-Ereignisattribute und keine `style`-Attribute; die automatische Prüfung kontrolliert das. Die Vorlagen von `django-allauth` werden durch eigene ersetzt, weil sie zwei `style`-Attribute enthalten. Die Oberflächenbibliothek htmx 2.x wird lokal ausgeliefert und läuft mit abgeschaltetem `eval`, ohne eingefügte Inline-Stile und ohne Skriptausführung in nachgeladenen Fragmenten. Das Zwischenspeichern ganzer Seiten verträgt sich nicht mit Einmalwerten und wird nicht verwendet. Verworfen wurden `django-csp` 4.0 (durch die eingebaute Lösung überflüssig) und eine Richtlinie nur im Proxy, die keine Einmalwerte kann.
+
+| Maßnahme | Festlegung |
+|---|---|
+| Schutz gegen untergeschobene Anfragen (CSRF) | Cookie `__Host-csrftoken` mit `Secure`, `HttpOnly`, `SameSite=Lax`; htmx sendet das Token aus der Seite als Kopfzeile |
+| Hostname | `ALLOWED_HOSTS` und `CSRF_TRUSTED_ORIGINS` enthalten nur den eingerichteten Hostnamen |
+| Proxy | Der Dienst `web` ist nur über den Proxy erreichbar; nur dann vertraut die App dessen Angabe zu HTTPS. |
+| HSTS | ein Jahr, ohne Preload, weil das für Heimnetze ungeeignet ist |
+| Weitere Kopfzeilen | `nosniff`, `Referrer-Policy: same-origin`, `Cross-Origin-Opener-Policy: same-origin`, `X-Frame-Options: DENY`, feste `Permissions-Policy` (alles aus, WebAuthn für die eigene Herkunft), `Cache-Control: no-store` für alle angemeldeten Seiten |
+| Betrieb | `DEBUG` ist in der Auslieferung fest aus. Protokolle enthalten keine personenbezogenen Inhalte und nur gekürzte IP-Adressen. Djangos `check --deploy` und eigene Prüfungen laufen bei jedem Start. |
+| CSV-Exporte | Zellen, die mit Formelzeichen beginnen, werden entschärft |
+
+Das CSRF-Token liegt im Cookie und nicht in der Sitzung, weil sonst jeder anonyme Aufruf der Anmeldeseite eine Sitzungszeile anlegen würde. Die Kopfzeilen kommen aus Django und nicht aus Caddy, weil Betreiber einen eigenen Proxy einsetzen können. Das Paket `django-permissions-policy` 4.35.0 wurde verworfen, weil es eine einzige feste Zeile ersetzen würde.
+
+**Uploads.** Je Zweck gilt eine Erlaubnisliste: PDF, JPEG und PNG für Dokumente, XML für E-Rechnung und Kontoauszug, CSV für Importe. Geprüft werden Dateiendung, Dateianfang anhand einer eigenen kleinen Tabelle von Signaturen und Größe (Standard 25 MB je Datei, zusätzlich ein Limit im Proxy). XML wird nur mit abgeschalteter Entity-Auflösung und ohne Netzzugriff gelesen; E-Rechnungen werden in Stufe 1 ohnehin nur unverändert archiviert, siehe [05 Fachbausteine und Dateiformate](05-fachbausteine-und-dateiformate.md). Dateien liegen außerhalb des Webverzeichnisses unter ihrem Fingerabdruck, nie unter dem vom Nutzer vergebenen Namen. Ausgeliefert wird nur über eine Ansicht mit Rechteprüfung, als Anhang, mit festem Typ aus der Erlaubnisliste, `nosniff` und Sandbox-Richtlinie; jeder Abruf wird protokolliert. Stufe 1 enthält keine serverseitige Bildverarbeitung und keinen Virenscanner, weil dieser nach Schätzung rund 1 GB RAM braucht; das Restrisiko von Schadsoftware für das Endgerät in einer hochgeladenen Datei wird dokumentiert. Verworfen wurden `python-magic` 0.4.27 und `filetype` 1.2.0, beide seit 2022 ohne Release.
+
+**Nutzervorlagen.** Von Nutzern bearbeitete Vertrags- und Brieftexte sind Daten und gehen nie durch Djangos Vorlagensprache, weil diese sonst zum Einfallstor für eingeschleuste Befehle würde. Erlaubt sind Text mit kleiner Formatierungsauswahl und Platzhalter aus einem festen Feldkatalog. Eine eigene Ersetzungsfunktion kennt nur diese Platzhalter, maskiert die eingesetzten Werte und weist unbekannte Platzhalter beim Speichern ab. Bedingungen, Schleifen, Filter und Attributzugriffe gibt es nicht; wahlweise Textbausteine werden im Formular an- oder abgewählt. `nh3` reduziert erlaubtes HTML beim Speichern und vor dem Rendern auf eine Erlaubnisliste ohne Attribute, Links und Bilder. Rahmen, Layout und Stile sind Entwicklervorlagen im Repository. WeasyPrint erhält einen eigenen Ressourcenlader, der nur App-eigene Ressourcen zulässt, und läuft im Dienst `worker`, möglichst ohne ausgehendes Netz. Diese Schichten sind nötig, weil WeasyPrint 2025 und 2026 mehrere Lücken hatte, über die fremdes HTML lokale Dateien lesen oder Anfragen ins Netz auslösen konnte [11]. Die Vertragstexte selbst brauchen unabhängig davon eine juristische Prüfung.
+
+## Post-Quanten-TLS und seine Prüfung
+
+TLS ist die Transportverschlüsselung hinter HTTPS. Sie endet im Caddy aus dem offiziellen Image. Die Liste der Schlüsselaustausch-Gruppen wird nicht konfiguriert, damit der Standard gilt: X25519MLKEM768, X25519 und P-256, eingeführt mit Caddy 2.10 [18]. Das Protokoll wird auf TLS 1.3 beschränkt, weil es den hybriden Schlüsselaustausch nur dort gibt [4]. Der Standard lautet also „hybrid bevorzugt, klassischer Rückfall erlaubt“. Ein strenger Modus nur mit X25519MLKEM768 wird als Option für Betreiber dokumentiert, die alle Endgeräte kontrollieren; als Standard würde er ältere Geräte aussperren. Die Strecken von Caddy zum Dienst `web` und von der App zur Datenbank laufen nur im internen Docker-Netz. Setzt der Betreiber einen eigenen Proxy ein, hängt Post-Quanten-TLS an diesem. Ein Forenbericht meldet ein Distributionspaket von Caddy ohne Hybridgruppe, deshalb nennt die Anleitung nur das offizielle Image. Verworfen wurden TLS im Anwendungsserver und nginx, das OpenSSL ab 3.5 und Handkonfiguration braucht.
+
+Der Betreiber kann den hybriden Schlüsselaustausch auf drei Wegen prüfen, und die Installationsanleitung beschreibt alle drei:
+
+1. In der Adminfläche: Die App baut aus dem Container eine Verbindung zur eigenen öffentlichen Adresse auf, bietet nur X25519MLKEM768 an und zeigt das Ergebnis grün oder rot. Die Prüfung läuft bei der Einrichtung, täglich und auf Knopfdruck.
+2. Im Browser: Die Sicherheitsanzeige der Entwicklerwerkzeuge nennt die ausgehandelte Gruppe und zeigt damit zugleich, ob das eigene Endgerät hybrid verbindet.
+3. Auf der Kommandozeile: `openssl s_client` ab OpenSSL 3.5 mit der Gruppe X25519MLKEM768; erwartet wird die Zeile zur ausgehandelten TLS-1.3-Gruppe [19].
+
+Eine Diagnoseseite, die jedem Nutzer die Gruppe seiner eigenen Verbindung zeigt, ist mit Caddy nicht möglich: Die Platzhalter, über die Caddy Verbindungsdaten an die App weitergeben kann, liefern Protokollversion, Chiffre und Servername, aber nicht die Schlüsselaustausch-Gruppe [20]. Die Selbstprüfung belegt deshalb die Fähigkeit des Servers, nicht die jedes Endgeräts. Offen ist ihre Bauweise: Die Python-Standardbibliothek kann erst ab Python 3.15 die angebotenen Gruppen einschränken und die ausgehandelte Gruppe auslesen [21], die Basis ist aber Python 3.14. Naheliegend ist der Aufruf des Programms `openssl` aus dem Basis-Image, das dafür OpenSSL ab 3.5 enthalten muss; das ist erwartet, aber ungeprüft. Vorab-Test S5 klärt beides.
+
+## Lieferkette
+
+| Maßnahme | Festlegung |
+|---|---|
+| Paketverwaltung | `uv` 0.14.0; die Sperrdatei `uv.lock` mit Prüfsummen liegt im Repository. Das Image wird nur daraus gebaut, und bei Abweichung bricht der Bau ab. |
+| Direkte Abhängigkeiten dieses Planteils | Django, `psycopg` mit `binary` und `pool`, `django-allauth` mit `mfa`, `argon2-cffi`, `cryptography`, `nh3` |
+| Karenzzeit | Neue Paketversionen werden erst nach 7 Tagen übernommen (Zeitgrenze von `uv`), Sicherheitskorrekturen sofort und von Hand. |
+| Automatische Prüfung | `pip-audit` 2.10.1 gegen die Sperrdatei, der Malware-Abgleich von `uv`, Djangos `check --deploy`, `ruff` mit Sicherheitsregeln |
+| Basis-Images | per Digest festgeschrieben, wöchentlicher Neubau für Systemkorrekturen |
+| Sicherheitsmeldungen | Meldungen von Django und `django-allauth` abonnieren; Ziel sind Korrektur-Releases binnen einer Woche |
+
+Prüfsummen verhindern untergeschobene Pakete, und die Karenzzeit fängt die meisten kurzlebigen Schadveröffentlichungen ab. `pip-audit` ist ausgereift; `uv audit` ist seit Juni 2026 nur eine Vorschau. Jede neue Abhängigkeit braucht eine Begründung im Änderungstext. Verworfen wurden pip mit einer Anforderungsdatei ohne Prüfsummen, Poetry und pip-tools sowie das automatische Einspielen neuer Versionen ohne Sichtung. Trotz Framework entsteht eigener Sicherheitscode: Hasher-Klasse, Sitzungs-Hash, Feldverschlüsselung, Rechte-Backend, Kontext-Middleware, Platzhalter-Ersetzung und Upload-Prüfung. Jeder Baustein bleibt klein (zusammen geschätzt wenige hundert Zeilen), bekommt eigene Tests und wird vor der ersten Auslieferung von einer zweiten Person oder einem externen Prüfer gegengelesen.
+
+## Zusammenspiel mit der Änderungshistorie
+
+Die Änderungshistorie liegt in der Django-App und im Datenbankschema `protokoll` und ist in [02 Änderungshistorie und Revisionssicherheit](02-aenderungshistorie-und-revisionssicherheit.md) beschrieben. Dieser Planteil stellt fünf Anforderungen an sie:
+
+1. Passwort-Hash, Daten der Faktoren-Tabelle und alle verschlüsselten Spalten erscheinen in Einträgen nur als „geändert“, nie mit Inhalt.
+2. Sitzungs-, Zwischenspeicher- und Sitzungslisten-Tabelle sind von den Auslösern ausgenommen.
+3. Für Schreibvorgänge während der Anmeldung gibt es einen definierten Akteur „Anmeldung“ mit Bezug auf das Zielkonto. Die Anmeldung schreibt in überwachte Tabellen, bevor ein Nutzer angemeldet ist (Umhashen, Zeitpunkt der letzten Faktornutzung, verbrauchter Wiederherstellungscode); ohne diesen Akteur scheitert jede Anmeldung an der Regel „kein Schreiben ohne Akteur“.
+4. Die Ereignisse Anmeldung, Fehlversuch, Abmeldung, Passwort geändert, Faktor hinzugefügt, entfernt oder zurückgesetzt und erneute Anmeldung werden mit gekürzter IP-Adresse in der Kette für Zugriffe protokolliert.
+5. Als Sitzungskennung dient der gespeicherte Sitzungs-Hash.
+
+## Vorab-Tests
+
+Diese Tests laufen vor Baubeginn. Die Einordnung in den Gesamtplan steht in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md).
+
+| Nr. | Frage | Fertig, wenn |
+|---|---|---|
+| S1 | Funktioniert der Sitzungs-Hash mit Django 6.1.x und `allauth.usersessions`, ohne dass irgendwo der Cookie-Wert gespeichert wird? | Anmeldung, zweiter Faktor, Abmelden, Sitzungsliste, Widerruf und Aufräumen funktionieren, und kein Tabellenwert gleicht dem Cookie. Die Tests laufen auch gegen eine Vorabversion von 6.2; sonst gilt der Rückfall. |
+| S2 | Wie lange dauert ein Hash mit den geplanten Parametern, und wie hoch ist der Speicherbedarf bei 1, 5 und 20 gleichzeitigen Anmeldungen? | Gemessen ist auf Raspberry Pi 4 oder 5, einem NAS mit schwacher x86-CPU und einem Mini-PC. Parameter und Wartegrenze stehen fest, oder die Mindesthardware wird angepasst. |
+| S3 | Laufen Pflicht zum zweiten Faktor, TOTP, Passkey-Login, einmalige Code-Anzeige, erneute Anmeldung und Admin-Login ohne E-Mail-Versand und mit durchsetzender Content Security Policy? | Alle Abläufe laufen in Chrome, Firefox und Safari ohne Verstoß. Dokumentiert ist, ob der Passkey-Login die zweite Stufe überspringt und welche Vorlagen anzupassen sind. |
+| S4 | Tragen transaktionslokaler Kontext und Row-Level-Security durch Web, Pool, Worker, Migrationen, Tests und Adminfläche, auch bei der Anmeldung ohne Nutzer? | Mit zwei Mandanten und den getrennten Rollen `hv_owner` und `hv_app` gibt es keinen Zugriff über Mandantengrenzen und kein Durchsickern zwischen Anfragen. Sonst folgen die Regeln erst in Stufe 2. |
+| S5 | Handelt Caddy 2.11.x im offiziellen Image X25519MLKEM768 aus, und kann die App das aus dem Container auf Python 3.14 feststellen? | Die Selbstprüfung zeigt die Gruppe korrekt und erkennt einen absichtlich klassisch konfigurierten Proxy als rot. Die OpenSSL-Version des Basis-Images und der Wortlaut der `openssl`-Ausgabe stehen in der Anleitung. |
+| S6 | Unter welchen Zertifikats- und Namensbedingungen funktionieren Passkeys ohne öffentliche Erreichbarkeit? | Die empfohlene Variante für die Anleitung steht fest. Grenzen und Folgen eines Hostnamen-Wechsels sind dokumentiert. |
+| S7 | Funktionieren Modellfeld, Suche über den Suchwert und Neuverschlüsselung, auch nach Wiederherstellung mit dem Schlüsselbund aus dem Schlüsselpaket? | Die Neuverschlüsselung ist nach einem Abbruch wiederaufnehmbar, und die Suche trifft. Die Wiederherstellung gelingt nur mit dem richtigen Schlüsselbund und meldet einen falschen verständlich. |
+| S8 | Lässt sich das Schlüsselpaket mit `age` erzeugen, auf einem zweiten Rechner ohne die App öffnen und vom gedruckten QR-Code zurücklesen? | Der Rundlauf gelingt einer nicht eingeweihten Person nur mit der Anleitung auf dem Blatt. Die Größe des QR-Codes mit allen Schlüsseln ist geprüft. |
+| S9 | Baut das Image für x86-64 und ARM64 reproduzierbar aus der Sperrdatei, und laufen die Prüfwerkzeuge? | Eine absichtlich verfälschte Prüfsumme bricht den Bau ab, und beide Images starten. Die Prüfungen laufen automatisch. |
+| S10 | Trägt das Rechte-Backend mit Rollenzuweisung und Objektbezug Listen, Einzelansichten und Adminfläche ohne Zusatzpaket? | Mit vier Rollen, zwei Objekten und drei Nutzern gibt es keinen Zugriff außerhalb der Zuweisung, auch nicht über eine geratene Kennung. Der Test schlägt bei einer Ansicht ohne Recht fehl. |
+
+## Offene Fragen an den Auftraggeber
+
+1. Ist „Argon2id mit 256 Bit Ausgabe, eigenem Salt je Nutzer und Pepper“ als Umsetzung der Vorgabe „Post-Quantum-Hashes“ in Ordnung?
+2. Soll die Mindestlänge für Passwörter 12 Zeichen bei Pflicht zum zweiten Faktor betragen oder 15 für alle?
+3. Darf ein Passkey allein zur Anmeldung genügen, oder soll immer zusätzlich ein Passwort verlangt werden?
+4. Ist akzeptiert, dass Wiederherstellungscodes nicht einzeln gehasht, sondern aus einem verschlüsselt gespeicherten Seed abgeleitet werden?
+5. Soll die App üblicherweise nur im Heimnetz oder über VPN laufen oder mit öffentlicher Domain im Internet? Davon hängen Passkeys, Zertifikate und die Schärfe der Drosselung ab.
+6. Sind 30 Minuten Leerlauf und 12 Stunden Absolutgrenze als Standard für Sitzungen in Ordnung?
+7. Genügt die Drosselung von Fehlversuchen, oder soll zusätzlich eine harte Kontosperre nach 100 Fehlversuchen gelten, die ein Administrator aufheben muss?
+8. Soll der E-Mail-Versand Pflicht sein (Einrichtungslinks, Sicherheitsbenachrichtigungen) oder optional bleiben?
+9. Soll der Administrator von sich aus keine Fachrechte haben, und passen die vier Rollen Administrator, Verwalter, Buchhaltung und Lesend?
+10. Reicht die Auswahl verschlüsselter Felder, wenn dafür Namen und Anschriften durchsuchbar im Klartext bleiben?
+11. Ist ein Ausdruck mit allen Schlüsseln, zu verwahren wie ein Testament, als Pflichtschritt der Einrichtung akzeptiert?
+12. Darf die Sitzungsliste für aktive Sitzungen die volle IP-Adresse speichern, während das Protokoll nur gekürzte Adressen führt?
+13. Wo liegt das Code-Repository künftig (GitHub, Codeberg, eigener Server)? Davon hängt ab, welches Werkzeug Aktualisierungen der Abhängigkeiten vorschlägt.
+
+## Grenzen und nicht Geprüftes
+
+Keine der Schutzmaßnahmen wirkt gegen jemanden mit Root-Zugriff auf den Server; das gilt für Passwort-Hash, Feldverschlüsselung und Sitzungs-Hash gleichermaßen. Die Sicherheitsdokumentation und die Einrichtung sagen das ausdrücklich. Daraus folgen Pflichten des Betreibers, die [04 Betrieb, Backup und Wiederherstellung](04-betrieb-backup-wiederherstellung.md) ausführt: Datenträger verschlüsseln, Notfallblatt getrennt vom Server verwahren und nach jeder Schlüsseländerung erneuern, Hostnamen nicht ändern, Updates binnen einer Woche einspielen, Serveruhr synchron halten, persönliche Konten statt geteilter Zugänge vergeben, mindestens zwei Administratoren einrichten oder das Notfallverfahren kennen, und die App nicht ohne Not aus dem Internet erreichbar machen.
+
+| Risiko | Gegenmaßnahme |
+|---|---|
+| Aussperren durch verlorene Faktoren oder durch gezielte Fehlversuche eines Angreifers | Wiederherstellungscodes, zwei Faktoren je Nutzer, Zurücksetzen durch den Administrator, Notfallbefehl auf dem Server. Der Passkey-Login ist vom Konto-Limit für Passwörter getrennt. |
+| `django-allauth` ist eine zentrale Abhängigkeit mit sehr häufigen Sicherheits-Releases | Nur vier Teile installieren, Version festschreiben, Meldungen abonnieren, gegen Vorabversionen von Django 6.2 testen. |
+| Argon2id mit 64 MiB kann auf schwacher ARM-Hardware über eine Sekunde dauern | Vorab-Test S2, Kalibrierbefehl, Sperre mit Wartegrenze, schwere Aufgaben im Dienst `worker` nacheinander. |
+| Mit fremdem Proxy oder alten Endgeräten wird unbemerkt klassisch verbunden | Tägliche TLS-Prüfung mit Warnung in der Adminfläche, strenger Modus als Option. |
+| Der Datenbank-Cache schreibt in der Transaktion der Anfrage; bei einem Abbruch werden Zähler der Ratenbegrenzung zurückgerollt | Test, dass Fehlversuche gezählt werden; falls nötig eine eigene Datenbankverbindung für den Zwischenspeicher außerhalb der Anfrage-Transaktion. |
+
+Nicht geprüft oder unbelegt ist Folgendes:
+
+- Es wurde kein Code ausgeführt und nichts gemessen. Alle Zeit- und Speicherangaben zu Argon2 sind Annahmen.
+- Die Seiten `www.djangoproject.com` und `docs.allauth.org` waren bei der Recherche nicht direkt abrufbar. Die Support-Daten von Django stammen aus Suchtreffern der Download-Seite, die Angaben zu `django-allauth` aus dem Quellpaket 65.23.3 samt mitgelieferter Dokumentation.
+- Für Django 6.2 ist nur „erwartet April 2027“ belegt; Termine der Vorabversionen wurden nicht gefunden. `django-allauth` 65.23.3 deklariert Django 6.2 noch nicht.
+- Fertige Binärpakete für x86-64 und ARM64 wurden am 22.12.2026 für Python 3.15 geprüft, für die Basis 3.14 nicht eigens.
+- Ob der Passkey-Login in `django-allauth` die zweite Stufe überspringt, wurde nicht im Quelltext verfolgt. Das Verhalten der Browser bei WebAuthn mit interner Zertifizierungsstelle ist nur aus zweiter Hand bekannt.
+- Die Standardgruppen von Caddy wurden im Hauptzweig gelesen, nicht in einem Stand 2.11.x; die Versionshinweise zu 2.11.x wurden nicht gelesen.
+- Die OpenSSL-Version im Basis-Image (erwartet 3.5.x) ist ungeprüft. Der Wortlaut der `openssl`-Ausgabe stammt aus einer einzelnen Quelle, und einzelne Distributionen zeigen die Gruppe nicht an. Dass ausgehende Verbindungen der App die Hybridgruppe aushandeln, wenn die Gegenstelle sie anbietet, ist unbelegt.
+- Ungetestet ist, ob Djangos Adminfläche unter der strengen Content Security Policy vollständig funktioniert und wie sich der Datenbank-Cache bei gleichzeitigen Zugriffen verhält. Unbelegt ist, dass `argon2-cffi` während des Hashens andere Threads desselben Prozesses weiterlaufen lässt.
+- Wortlaut und Abschnittsnummern von NIST SP 800-63B-4, insbesondere die Grenze von 100 Fehlversuchen, und der OWASP-Leitfäden wurden nicht im Volltext gelesen.
+- Noch nicht ausgearbeitet ist, wie das Notfallblatt von der Kommandozeile auf Papier gelangt, ohne dauerhaft auf dem Server zu liegen.
+- Datenschutzrechtlich ungeklärt sind die Speicherdauer der protokollierten Sicherheitsereignisse und die volle IP-Adresse in der Sitzungsliste; dazu ist Datenschutzberatung nötig.
+
+## Quellen
+
+1. [NIST: Post-Quanten-Standards][1]
+2. [Forschung zu Quantenangriffen auf speicherharte Funktionen][2]
+3. [RFC 9106: Argon2][3]
+4. [RFC 10024: hybrider Schlüsselaustausch für TLS 1.3][4]
+5. [Schweizer NCSC: Technologiebetrachtung Quantencomputer und symmetrische Verfahren][5]
+6. [age 1.3.0: Dateiverschlüsselung][6]
+7. [Django: Download-Seite mit unterstützten Versionen][7]
+8. [Django 6.2: Versionshinweise (in Entwicklung)][8]
+9. [Django 6.1.4: Versionshinweise][9]
+10. [django-allauth 65.23.3: Quellpaket mit Dokumentation und Änderungsprotokoll][10]
+11. [WeasyPrint CVE-2026-55073][11]
+12. [Row-Level-Security für Mandanten: Fallen bei Kontext und Rollen][12]
+13. [Django 6.1.x: Passwort-Hasher, Quelltext][13]
+14. [OWASP: Password Storage Cheat Sheet][14]
+15. [NIST SP 800-63B-4: Authentifikatoren und Passwortregeln][15]
+16. [web.dev: RP ID bei WebAuthn][16]
+17. [Django 6.1.x: Datenbank-Sitzungsablage, Quelltext][17]
+18. [Caddy: Standardkurven, Quelltext][18]
+19. [Prüfung auf Post-Quanten-TLS mit openssl s_client][19]
+20. [Caddy: TLS-Platzhalter, Quelltext][20]
+21. [Python 3.15: Neuerungen, Quelltext der Dokumentation][21]
+
+[1]: https://csrc.nist.gov/projects/post-quantum-cryptography/publications
+[2]: https://arxiv.org/pdf/2110.04191
+[3]: https://www.rfc-editor.org/rfc/rfc9106
+[4]: https://datatracker.ietf.org/doc/rfc10024/
+[5]: https://ncsc.admin.ch/dam/ncsc/de/dokumente/dokumentation/technologiebetrachtungen/Technologiebetrachtung-QCPQC-DE.pdf.download.pdf/Technologiebetrachtung-QCPQC-DE.pdf
+[6]: https://pkg.go.dev/filippo.io/age@v1.3.0
+[7]: https://www.djangoproject.com/download/
+[8]: https://docs.djangoproject.com/en/dev/releases/6.2/
+[9]: https://docs.djangoproject.com/en/stable/releases/6.1.4
+[10]: https://files.pythonhosted.org/packages/d5/4e/016e0c411f191f40d981c3018fbe2248c35541e9e81966307222cb18c60c/django_allauth-65.23.3.tar.gz
+[11]: https://advisories.gitlab.com/pypi/weasyprint/CVE-2026-55073/
+[12]: https://encore.dev/articles/postgres-row-level-security-multi-tenant
+[13]: https://raw.githubusercontent.com/django/django/stable/6.1.x/django/contrib/auth/hashers.py
+[14]: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+[15]: https://pages.nist.gov/800-63-4/sp800-63b/authenticators
+[16]: https://web.dev/articles/webauthn-rp-id
+[17]: https://raw.githubusercontent.com/django/django/stable/6.1.x/django/contrib/sessions/backends/db.py
+[18]: https://raw.githubusercontent.com/caddyserver/caddy/master/modules/caddytls/values.go
+[19]: https://apidog.com/blog/is-your-api-post-quantum-ready/
+[20]: https://raw.githubusercontent.com/caddyserver/caddy/master/modules/caddyhttp/replacer.go
+[21]: https://raw.githubusercontent.com/python/cpython/3.15/Doc/whatsnew/3.15.rst

@@ -4,7 +4,12 @@ Self-hosted Web-App für Haus- und Mietverwaltung in Deutschland.
 
 - `Research.md`: Recherche zu Funktionen, Rechtsrahmen und Markt, mit Quellen.
 - `Features.md`: Liste der Funktionen mit Umsetzungsstatus.
-- `Stack.md`: Vorschlag für den Software-Stack, noch nicht entschieden.
+- `Stack.md`: Software-Stack. Entschieden ist Django mit PostgreSQL.
+- `Plan.md` und Ordner `plan/`: Umsetzungsplan mit Datenmodell, Sicherheitskonzept, Betrieb und Meilensteinen.
+
+## Stand
+
+Planungsphase. Es wird nicht programmiert, bis der Auftraggeber es ausdrücklich freigibt.
 
 ## Kennzeichnungsregel für `Features.md`
 

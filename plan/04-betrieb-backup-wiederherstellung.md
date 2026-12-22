@@ -1,0 +1,398 @@
+# Betrieb, Backup und Wiederherstellung
+
+Teil des Umsetzungsplans, Übersicht in [Plan.md](../Plan.md). Stand: 22.12.2026. Es ist noch nichts umgesetzt.
+
+## Das Wichtigste
+
+- Ausgeliefert wird in Version 1.0 nur über Docker Compose: drei Dauerdienste (`db`, `web`, `worker`), bei Bedarf `caddy` als vierter, dazu die Einmal-Läufe `db-pflege` und `migrate`. Die Zugangsdaten von Superuser und Eigentümerrolle liegen nie in `web` oder `worker`.
+- Das unterstützte Minimum sind 2 GB RAM auf einem 64-Bit-System. Alle Speicher- und Plattenwerte in diesem Dokument sind Schätzungen, gemessen wird erst in einem Vorab-Test. Minimum und Compose-Festlegung stehen unter dem Vorbehalt der Zustimmung des Auftraggebers.
+- PostgreSQL 18 ist festgeschrieben, PostgreSQL 19 wird mitgetestet. Der Wechsel der Hauptversion ist ein fester Befehl (`hv pg-upgrade`) und nutzt denselben Weg wie die Wiederherstellung.
+- Ein Backup besteht aus einem Datenbankabzug, der Dokumentenablage und einem signierten Inhaltsverzeichnis. Das Programm restic sichert es verschlüsselt an zwei unabhängige Ziele. Als manipulationsfest belegt ist nur ein `rest-server` im Nur-Anfügen-Betrieb auf einem zweiten Gerät.
+- Ein automatischer Wiederherstellungstest läuft monatlich. Die Wiederherstellung auf einem leeren Gerät ist ein Befehl (`hv restore`) und braucht nur das Schlüsselpaket und ein Backup-Ziel.
+- Das Schlüsselpaket entsteht auf der Kommandozeile mit dem Programm age. Geht es oder seine Passphrase verloren, sind die Backups unlesbar; die Software kann das nicht ausgleichen.
+- Ein Teil der Sicherheit liegt beim Betreiber: externes Backup-Ziel, ausgelagertes Schlüsselpaket, Updates und eine jährliche Wiederherstellungsübung. Die Pflichten stehen als Liste in Abschnitt 13.
+
+## 1. Zielbild der Auslieferung
+
+Ein Release ist ein Bündel aus der Compose-Datei `compose.yaml`, der Datei `.env` (Einstellungen `HV_VERSION`, `HV_PROFILE`, Hostname, TLS-Variante), Vorlagen für Caddy, je einer PostgreSQL-Konfiguration pro Hauptversion, dem Shell-Hilfsskript `hv` und den Anleitungen. Docker Compose startet mehrere Container, also voneinander abgeschottete Prozesse mit eigenem Dateisystem, aus einer Beschreibungsdatei. Es ist auf Servern, Mini-PCs und Netzwerkspeichern verbreitet und bündelt eine getestete Kombination aus App, PostgreSQL und Caddy unter einer Versionsangabe.
+
+| Dienst | Art | Image | Aufgabe | Geheimnisse im Container |
+|---|---|---|---|---|
+| `db` | Dauerdienst | offizielles `postgres`-Image 18, Debian-Variante [1] | Datenbank; der Port wird nie nach außen veröffentlicht. | Superuser-Passwort aus Datei |
+| `web` | Dauerdienst | App-Image | Django-Anwendung unter Gunicorn; kein ausgehender Internetzugang. | Passwort von `hv_app`, `SECRET_KEY`, Pepper, Feldschlüssel |
+| `worker` | Dauerdienst | App-Image | Hintergrundaufgaben, Zeitsteuerung, Backup, Warnmails. | wie `web`, dazu Signaturschlüssel für Prüfpunkte, restic-Passwörter, Zugang zum Backup-Ziel, SMTP-Passwort, Passwörter von `hv_backup` und `hv_restoretest` |
+| `caddy` | Dauerdienst, abschaltbar | offizielles Caddy-Image, neueste 2.11.x | TLS, Weiterleitung, Komprimierung. | nur in TLS-Variante B ein DNS-Token |
+| `db-pflege` | Einmal-Lauf | App-Image | Legt als Superuser Rollen und Rechte an und gleicht sie ab. | Superuser-Passwort |
+| `migrate` | Einmal-Lauf | App-Image | Führt als `hv_owner` die Migrationen aus und prüft die Trigger der Änderungshistorie. | Passwort von `hv_owner` |
+
+Der Pepper ist der geheime Zusatzwert der Passwortspeicherung, Feldschlüssel verschlüsseln einzelne Datenbankfelder; beides ist in [03 Anmeldung, Rechte und Kryptografie](03-anmeldung-rechte-kryptografie.md) ausgeführt. Die Trigger der Änderungshistorie sind Datenbankregeln, die jede Änderung im Schema `protokoll` festhalten (siehe [02 Änderungshistorie und Revisionssicherheit](02-aenderungshistorie-und-revisionssicherheit.md)).
+
+`web` und `worker` starten erst, wenn `db-pflege` und danach `migrate` erfolgreich beendet sind. `migrate` verweigert die Arbeit, solange `web` oder `worker` noch ein Lebenszeichen senden. `web` und `worker` brechen den Start ab, wenn ihre Datenbankrolle Superuser oder Eigentümer ist. Damit liegen die Zugangsdaten, mit denen sich Tabellenstruktur und Trigger ändern ließen, nie in einem dauerhaft laufenden Container.
+
+Es gibt zwei Netze: ein internes ohne Internetzugang (`db`, `web`, `worker`, Einmal-Läufe) und ein äußeres (`caddy`; `worker` zusätzlich für Mailversand und Backup-Ziel). Benannte Volumes, also von Docker verwaltete Datenbereiche, halten Datenbankdaten, Dokumente, die Zwischenablage des Backups und die Caddy-Daten. Verzeichnisse des Wirtsystems werden nur für `./secrets`, `./export` und den lokalen Backup-Datenträger eingehängt. Alle Container laufen ohne root-Rechte, mit schreibgeschütztem Root-Dateisystem, ohne Sonderrechte des Linux-Kerns, mit `no-new-privileges`, einem Speicherlimit je Dienst und Log-Rotation (5 Dateien zu je 10 MB). Unterstützt wird nur Linux auf x86-64 und ARM64 mit 64-Bit-System.
+
+Ein einziges App-Image dient `web`, `worker` und den Einmal-Läufen. Basis ist Python 3.14 (slim) auf Debian trixie für amd64 und arm64; Python 3.15 läuft nur in der automatischen Prüfung, die bei jeder Änderung am Quelltext alle Tests ausführt. Das Image enthält die Abhängigkeiten aus einer uv-Lockdatei mit Hashes, Pango für die PDF-Erzeugung mit WeasyPrint, die PostgreSQL-Clients 18 und 19 aus dem PGDG-Repository sowie restic 0.19.1 [18] und age ab 1.3 [24] als geprüfte Binärdateien. Beide Client-Versionen sind nötig, weil `pg_dump` zur Hauptversion des Servers passen muss und beim Hauptversionswechsel der neue Client den alten Server sichert. Alle Images werden mit Tag und Digest (Prüfsumme des Image-Inhalts) festgeschrieben.
+
+| Baustein | Festlegung | Begründung |
+|---|---|---|
+| App-Server | Gunicorn 27.0.1 [11], Worker-Klasse `gthread`, `--preload`, `max-requests` 2000 mit Streuung, Timeout 60 s. Sparprofil: 1 Worker mit 4 Threads. Standardprofil: 2 Worker mit je 4 Threads. | Wenige gleichzeitige Nutzer, die Last ist Ein- und Ausgabe. Gunicorn ist der Standard für Django und reines Python. |
+| Statische Dateien | WhiteNoise (gefunden: 6.12.0) im Web-Prozess mit gehashten Dateinamen und vorab komprimierten Dateien. Dokumente liefert nur eine Django-View mit Rechteprüfung aus, nie Caddy direkt. | Kein gemeinsames Volume mit Caddy nötig. Die App läuft auch hinter einem fremden Proxy. |
+| Hintergrundaufgaben | Tasks-Schnittstelle von Django mit dem Paket `django-tasks-db` [10], Befehl `db_worker`. Ein Prozess, Aufgaben nacheinander, Abfrageintervall 2 s (Sparprofil 5 s). | Kein Redis, kein Celery, nur eine Datenbank. |
+| Zeitsteuerung | Planer-Thread im Worker-Prozess, der jede Minute eine Plantabelle prüft. Fälligkeit richtet sich nach der Zeit seit dem letzten erfolgreichen Lauf; verpasste Läufe werden beim Start nachgeholt. | Heimserver und Netzwerkspeicher sind nachts oft aus. Feste Uhrzeiten ließen Backups ausfallen. |
+| Verbindungspool | Pool von Django über psycopg 3 [8]: `web` mit `min_size` 1 und `max_size` 4, `CONN_MAX_AGE` 0, kein eigener `check`-Eintrag [9]. `worker` ohne Pool mit zwei festen Verbindungen. | Im Leerlauf bleibt eine statt vier Verbindungen offen. Jede kostet auf der Serverseite mehrere MB [14]. |
+
+Für Aufgaben gelten vier Regeln: Argumente enthalten nur Kennungen und nie Personendaten, Ergebnisse werden nach 14 Tagen gelöscht, die Aufgabentabellen sind von den Triggern der Änderungshistorie ausgenommen, und alle Aufrufe laufen über ein dünnes eigenes Modul. Das Modul begrenzt das Risiko, dass `django-tasks-db` noch eine Version 0.x mit einem einzelnen Betreuer ist; Rückfall ist eine eigene Jobtabelle (geschätzt 150 Zeilen). Schwere Bibliotheken (WeasyPrint, lxml) werden nur im `worker` und erst in der Aufgabe geladen; ein Test prüft, dass sie nach dem Start von `web` nicht geladen sind. Wegen des Pools darf der Nutzer- und Mandantenkontext nur transaktionslokal gesetzt werden, sonst wandern Sitzungswerte in fremde Anfragen (siehe [01 Architektur und Datenmodell](01-architektur-und-datenmodell.md)).
+
+Der Zeitplan in Ortszeit: Prüfpunkt und Prüfung der Prüfketten kurz nach Mitternacht, Backup 01:30, Sollstellung 02:30, Fristen 06:00, Selbstprüfung stündlich, Prüfung der restic-Bestände sonntags, Wiederherstellungstest am ersten Sonntag im Monat, Aufräumen von Sitzungen und Aufgabenergebnissen wöchentlich. Ein eindeutiger Schlüssel aus Aufgabe und Sollzeit verhindert Doppelläufe.
+
+Verworfen wurden Werkzeuge mit eingebundenem `docker.sock` wie Watchtower (root-gleiche Rechte, umgeht die Sicherung vor der Migration), Kubernetes, Redis mit Celery, PgBouncer, eine Alpine-Basis, ein eigener Cron-Dienst und der App-Server Granian (widersprüchliche Speicherangaben, wird im Vorab-Test gegengeprüft). Ein Sammel-Container mit Prozess-Supervisor spart keinen Speicher, weil Prozesse und nicht Container den Speicher kosten, hebt aber die Trennung der Geheimnisse auf. Eine Variante ohne Docker (Debian 13 mit systemd) ist für Version 1.0 nicht vorgesehen.
+
+## 2. Ressourcen und Mindesthardware
+
+Alle Werte dieses Abschnitts sind Schätzungen. Sie stützen sich auf wenige fremde Messungen an Minimal-Anwendungen und einen Aufschlag für eine echte Anwendung; selbst gemessen wurde nichts.
+
+| Posten | Leerlauf (Schätzung) | Anhaltspunkt |
+|---|---|---|
+| `web` | 90 bis 140 MB mit einem Worker, 150 bis 220 MB mit zwei | Minimal-Django mit Adminfläche: 96 MB je Worker, 58 MB bei anteiliger Zählung geteilter Seiten [12] |
+| `worker` | 70 bis 110 MB | kein fremder Messwert |
+| `db` | 40 bis 90 MB im Sparprofil | PostgreSQL 18 läuft mit 140 MB Containerlimit [13] |
+| `caddy` | 20 bis 40 MB | fremder Bericht: 29 MiB als Heim-Proxy |
+| Dienste zusammen | Sparprofil 230 bis 350 MB, Standardprofil 300 bis 450 MB | Summe |
+| Docker-Daemon und Betriebssystem | 80 bis 150 MB und 100 bis 200 MB | ungemessen |
+| Gerät insgesamt | rund 450 bis 700 MB | Summe |
+
+Spitzen kommen hinzu: eine Anmeldung rund 64 MB (Argon2id), ein PDF-Lauf 100 bis 300 MB, ein restic-Lauf 100 bis 300 MB. PDF-Erzeugung und restic laufen nie gleichzeitig. Plattenbedarf: Images 1,0 bis 1,3 GB und während eines Updates das Doppelte, Datenbank 0,2 bis 1 GB, Dokumente 1 bis 10 GB, Zwischenablage einmal die Datenbankgröße, lokales Backup das 1,5- bis 2-Fache der Daten.
+
+| Merkmal | Unterstütztes Minimum | Empfohlen |
+|---|---|---|
+| Arbeitsspeicher | 2 GB | 4 GB |
+| Prozessor | 2 Kerne, 64 Bit | 2 bis 4 Kerne, 64 Bit |
+| Datenträger | 32 GB SSD | 64 GB SSD und ein zweiter Datenträger für das lokale Backup |
+| Profil | Sparprofil, Auslagerungsspeicher (Swap oder zram) aktiv | Standardprofil |
+
+Geräte mit 1 GB RAM sind nicht unterstützt: Docker-Daemon und Betriebssystem lassen dort im Leerlauf geschätzt 300 bis 500 MB frei, und eine einzige Spitze führt zum Auslagern oder zum Abbruch. Ein Betrieb auf SD-Karte ist ausgeschlossen. Als empfohlene Geräte gelten ein Raspberry Pi 4 oder 5 mit 4 GB und SSD, ein Mini-PC oder ein Netzwerkspeicher mit mindestens 4 GB. Die Mindestwerte werden erst nach der Messung veröffentlicht und stehen unter dem Vorbehalt der Zustimmung des Auftraggebers.
+
+„Ressourcenschonend“ heißt bei Django mit PostgreSQL: kein Redis, kein Celery, kein Suchdienst, kein Node und keine dauerhaft laufende Java-Laufzeit; drei bis vier kleine Dienste; Prozessorlast im Leerlauf nahe null; Spitzen werden nacheinander abgearbeitet und sind je Dienst begrenzt. Es heißt nicht, dass die App so sparsam ist wie eine einzelne Go-Binärdatei mit SQLite: Django mit PostgreSQL liegt grob beim Fünf- bis Zehnfachen (Schätzung). Das lässt sich nicht wegoptimieren, nur begrenzen und offen benennen. Die Maßnahmen dafür:
+
+- Ein Gunicorn-Worker mit Threads und `--preload`; Argon2id ist je Web-Prozess auf einen gleichzeitigen Hash begrenzt.
+- Schwere Bibliotheken nur im `worker` und erst bei Bedarf; der Aufgaben-Prozess startet sich nach großen Läufen neu, damit Speicher an das System zurückgeht.
+- Zeitsteuerung und Zustandsprüfungen der Container ohne Start eines Python-Prozesses; PostgreSQL mit kleinen Puffern, wenigen Hintergrundprozessen und Verbindungspool (Abschnitt 3).
+- `MALLOC_ARENA_MAX` 2, restic mit `GOGC` 20 und einem Kern; Stapel-PDFs Dokument für Dokument, schwere Prüfungen nur nachts, `pg_dump` unkomprimiert, damit restic gleiche Blöcke nur einmal speichert.
+- Keine Telemetrie und keine ausgehenden Verbindungen außer den eingerichteten.
+
+Spätere Stufen brauchen keinen Umbau: Ein Portal verlangt nur mehr Gunicorn-Worker und höhere Verbindungsgrenzen. Sollte Stufe 2 für Bankzugang oder E-Rechnung einen Java-Helfer brauchen, käme er als eigene Image-Variante und als Kindprozess des `worker`; dessen Speicherlimit stiege um rund 250 MB und das Minimum auf 4 GB RAM (Schätzung). Alle Mandanten liegen in einer Datenbank: ein Backup für alle, die Herausgabe je Mandant läuft über die Exportfunktion der App.
+
+## 3. PostgreSQL
+
+### Version und Anlage
+
+| Punkt | Festlegung | Begründung |
+|---|---|---|
+| Hauptversion | PostgreSQL 18, festgeschrieben auf die aktuelle Wartungsversion (bei Planungsstand 18.7 vom 12.11.2026 [3]). | PostgreSQL 19.0 ist am 19.11.2026 erschienen und hat noch kein Wartungsrelease [2]. |
+| PostgreSQL 19 | Läuft von Anfang an in der automatischen Prüfung mit, wird frühestens nach 19.2 Standard. | Django 6.1 nennt PostgreSQL ab 15, Django 6.2 ab 16 [4][5]. Ein ausdrücklicher Testnachweis für 19 wurde nicht gefunden. |
+| Unterstützungsregel | Die App unterstützt immer zwei benachbarte Hauptversionen. Die Adminfläche warnt 12 Monate vor dem Pflegeende der installierten. | PostgreSQL 18 wird voraussichtlich bis November 2030 gepflegt (unbelegt). |
+| Datenverzeichnis | Volume auf `/var/lib/postgresql`; die Daten liegen darunter je Hauptversion getrennt. | Ab Image 18 Pflicht. Der alte Pfad führt laut Image-Dokumentation zu Datenverlust beim Neuanlegen des Containers [1]. |
+| Zeichensatz und Sortierung | UTF-8 mit eingebautem Locale-Anbieter `C.UTF-8`, Prüfsummen an. Deutsche Sortierung nur zur Abfragezeit über eine ICU-Kollation. | Indizes hängen nicht an Bibliotheksversionen des Basis-Images (unbelegt, im Vorab-Test zu bestätigen). |
+
+### Sparkonfiguration
+
+| Einstellung | Sparprofil | Standardprofil |
+|---|---|---|
+| `shared_buffers` | 32 MB | 128 MB |
+| `work_mem` | 2 MB | 4 MB |
+| `maintenance_work_mem` | 16 MB | 64 MB |
+| `max_connections` | 12 | 20 |
+| `autovacuum_max_workers` | 1 | 2 |
+
+In beiden Profilen gilt: `io_method` auf `sync` (kein Pool aus Ein- und Ausgabeprozessen), `jit` aus, keine parallelen Abfragen, logische Replikation aus, `max_wal_size` 256 MB, `idle_in_transaction_session_timeout` 60 s, `statement_timeout` 30 s für `hv_app` und ein `lock_timeout` für Migrationen. Nie angetastet werden `fsync`, `full_page_writes`, `synchronous_commit` und die Prüfsummen; gespart wird an Speicher, nicht an Datensicherheit. Die Werte sind Planwerte und werden im Vorab-Test überprüft. Anhaltspunkte sind ein Bericht über PostgreSQL 18 mit `shared_buffers` 32 MB und 25 Verbindungen unter 140 MB Limit [13] und ein Vortrag, der bis zu 10 MB je neuer Verbindung nennt [14]. Jede Hauptversion bekommt eine eigene Konfigurationsdatei, weil PostgreSQL 19 die Einstellung `io_workers` entfernt hat und laut einem Bericht mit einer 18er-Datei nicht startet [15].
+
+### Rollen
+
+| Rolle | Art | Zweck | Benutzt von |
+|---|---|---|---|
+| `hv_owner` | Anmelderolle, kein Superuser | Besitzt Datenbank und Objekte; nur für Migrationen. | `migrate` |
+| `hv_laufzeit` | Gruppenrolle ohne Anmeldung | Trägt die Laufzeitrechte: keine Strukturänderungen, kein `TRUNCATE`. | niemand direkt |
+| `hv_app` | Anmelderolle, Mitglied von `hv_laufzeit` | Laufzeitzugang der Anwendung. | `web`, `worker` |
+| `hv_backup` | Anmelderolle | Liest alle Daten über `pg_read_all_data`, schreibt nichts. | Backup im `worker` |
+| `hv_restoretest` | Anmelderolle | Darf Datenbanken anlegen, hat keinen Zugriff auf die Produktivdatenbank. | Wiederherstellungstest im `worker` |
+
+`db-pflege` legt diese Rollen bei jedem Start an und gleicht sie ab; der Lauf ist wiederholbar, ohne etwas zu verändern, das schon stimmt. Das Recht `CONNECT` wird `PUBLIC` entzogen. Weil die Rollen feste Namen haben und bei jedem Start erzeugt werden, braucht die Wiederherstellung keine Rollen aus dem Backup. Die Init-Skripte des `postgres`-Images laufen nur bei leerem Datenverzeichnis und taugen deshalb nicht für spätere Rollenänderungen [1]. Als Notzugang für den Betreiber dient `psql` im `db`-Container über den lokalen Socket, aufgerufen über einen protokollierten `hv`-Befehl.
+
+### Wechsel der Hauptversion
+
+Der Befehl `hv pg-upgrade` ist ab Version 1.0 fester Bestandteil. Er sichert die Datenbank und spielt sie in die neue Version zurück:
+
+1. Vorprüfung: freier Platz mindestens das 2,5-Fache der Datenbank, frisches Backup vorhanden, App unterstützt die Zielversion.
+2. `web` und `worker` stoppen.
+3. Sicherung mit dem `pg_dump` der neuen Version an beide Backup-Ziele.
+4. Neuer `db`-Container mit neuem Datenverzeichnis im selben Volume.
+5. Rollen anlegen (`db-pflege`), Datenbankabzug mit `pg_restore` zurückspielen, `ANALYZE` ausführen.
+6. Prüfung: Zeilenzahlen gegen das Manifest, Prüfketten, Trigger vollständig.
+7. `web` und `worker` starten.
+
+Das alte Datenverzeichnis bleibt 30 Tage unberührt; der Rückweg ist das Zurücksetzen der Hauptversion in der `.env`. Die Datenbank ist klein (geschätzt Hunderte MB), der Weg dauert Minuten und nutzt denselben Code wie die monatlich geübte Wiederherstellung. Das Programm `pg_upgrade` bleibt ein dokumentierter Expertenweg für Datenbanken über etwa 20 GB, weil es Fremd-Images braucht und mehr Fehlerbilder hat. Dauerhaft auf einer Hauptversion zu bleiben scheidet aus: Die Pflege endet nach fünf Jahren, die Aufbewahrung läuft acht bis zehn Jahre. Der Sprung von 18 nach 19 wird vor Baubeginn geprobt und läuft danach bei jedem Release in der automatischen Prüfung.
+
+## 4. Ersteinrichtung und Geheimnisse
+
+Die Einrichtung hat zwei Teile: den Befehl `hv init` auf der Kommandozeile und einen Assistenten im Browser, der nur mit einem Einmal-Token erreichbar ist. Ohne Token könnte der Erste, der den Port erreicht, die Installation übernehmen.
+
+1. `hv init` fragt Hostname und TLS-Variante ab, erzeugt alle Geheimnisse als einzelne Dateien in `./secrets`, schreibt die `.env` und erzeugt das Schlüsselpaket in `./export`.
+2. `hv init` startet die Dienste und gibt die Einrichtungsadresse mit Einmal-Token aus.
+3. Der Assistent führt die Selbstprüfung aus (Abschnitt 12).
+4. Der Betreiber legt das Admin-Konto an und richtet den zweiten Faktor ein; er ist Pflicht, Wiederherstellungscodes werden ausgegeben.
+5. Der Betreiber bestätigt das Schlüsselpaket, indem er den Prüfcode vom Notfallblatt eintippt; der Assistent nennt die Folgen eines Verlusts im Klartext.
+6. Der Betreiber richtet die Backup-Ziele ein; es folgen sofort ein Erstbackup und eine kleine Probe-Wiederherstellung. „Später“ ist möglich, erzeugt aber eine Dauerwarnung.
+7. Der Betreiber trägt den Mailversand für Warnmails ein und löst eine Testmail aus.
+8. Der Betreiber hakt die Liste der Betreiberpflichten ab; das Datum wird gespeichert.
+
+Geheimnisse liegen als einzelne Dateien in `./secrets` und werden über Compose-Secrets nur in die Dienste eingehängt, die sie brauchen (Tabelle in Abschnitt 1). In der `.env` und in Umgebungsvariablen stehen keine Geheimnisse, weil diese in `docker inspect` und in Prozesslisten sichtbar wären. Eine Passphrase beim Start wurde verworfen, weil sie unbeaufsichtigte Neustarts verhindert. Unsicher ist das Rechteverhalten: Compose bildet Datei-Secrets als eingehängte Datei ab, es gelten die Rechte der Datei auf dem Wirtsystem, und die Optionen `uid`, `gid` und `mode` wirken dort vermutlich nicht [23]. Das Skript `hv` muss deshalb Besitzer und Rechte passend zur Nutzerkennung im Container setzen; ein Vorab-Test klärt das.
+
+| Schlüsselpaket | Festlegung |
+|---|---|
+| Entstehung | Auf der Kommandozeile mit `hv init`, später mit `hv keys export`; nie im Browser. |
+| Form | Eine mit age und Passphrase verschlüsselte Datei und ein Notfallblatt als Textdatei zum Ausdrucken, abgelegt in `./export`. |
+| Inhalt | Pepper, Feldschlüssel, `SECRET_KEY`, Signaturschlüssel, restic-Passwörter, Zugang zum Backup-Ziel, Fingerabdruck über alle Schlüsselkennungen, Kurzanleitung zur Wiederherstellung ohne die App. |
+| Warnungen | Solange das Paket noch auf dem Server liegt, und nach jedem Schlüsselwechsel, bis ein neues Paket bestätigt ist. Die Adminfläche zeigt den Fingerabdruck zum Vergleich mit dem Notfallblatt. |
+| Abgrenzung | Die Schlüssel stehen bewusst nicht im restic-Bestand. |
+
+Für eine Erzeugung im Browser müsste der Web-Prozess alle Schlüssel lesen können; das widerspräche der Verteilung der Geheimnisse. age mit Passphrase ist ein symmetrisches Verfahren und lässt sich überall ohne die App entschlüsseln [24]. Weil die Schlüssel außerhalb des Backups liegen, legt ein erbeutetes Backup samt restic-Passwort weder feldverschlüsselte Werte noch den Pepper offen. Der Pepper gehört zur Passwortspeicherung mit Argon2id (64 MiB, 3 Durchläufe, Parallelität 1, 256 Bit Ausgabe, Salt je Passwort); die Zustimmung des Auftraggebers zu dieser Umsetzung steht noch aus.
+
+## 5. TLS-Varianten
+
+Caddy übernimmt die Verschlüsselung der Verbindung. Eingesetzt wird die neueste Version der Reihe 2.11.x aus dem offiziellen Image, per Digest festgeschrieben. Caddy spricht TLS 1.3 mit X25519MLKEM768, einem hybriden Schlüsselaustausch, der ein herkömmliches Verfahren mit einem gegen Quantenrechner ausgelegten kombiniert; er ist seit Caddy 2.10 Standard [16]. Die Verwaltungsschnittstelle von Caddy ist abgeschaltet, das Zugriffslog in der Voreinstellung ebenfalls. Die TLS-Variante wird bei `hv init` gewählt.
+
+| Variante | Lage | Lösung | Hinweis |
+|---|---|---|---|
+| A | Öffentlicher Server mit Domain | Automatisches Zertifikat von Let's Encrypt über Port 80 und 443. | Standardfall. |
+| B | Heimnetz mit eigener Domain, von außen nicht erreichbar | Nachweis über einen DNS-Eintrag (DNS-01) mit eigenem Caddy-Build samt DNS-Modul. | In Version 1.0 nur dokumentiert und für ein bis zwei Anbieter geprüft. |
+| C | Heimnetz ohne Domain | Interne Zertifizierungsstelle von Caddy; das Wurzelzertifikat wird unter fester Adresse angeboten und einmal je Gerät installiert. | Nach einem Neuaufbau ohne Caddy-Daten entsteht eine neue Wurzel. |
+| D | Vorhandener Proxy oder VPN | Caddy aus; die App vertraut nur dem benannten Proxy. | TLS liegt dann beim Betreiber. |
+
+In allen Varianten gilt ein fester Hostname, keine IP-Adresse. Passkeys (Anmeldung mit einem Schlüssel auf dem Gerät) sind an den Hostnamen gebunden; ein späterer Namenswechsel macht sie ungültig, Einmalcodes aus einer Authenticator-App nicht (unbelegt, im Vorab-Test zu prüfen). Den hybriden Schlüsselaustausch weist ein Selbsttest aus dem `worker` nach, der nur diese Gruppe anbietet. Ob Caddy die ausgehandelte Gruppe an die App weitergeben kann, ist unbelegt. Verworfen wurden TLS direkt in Gunicorn, nginx, das Caddy-Paket von Debian und selbstsignierte Einzelzertifikate.
+
+## 6. Backup-Ablauf
+
+Das Backup ist eine Aufgabe im `worker`. Sie läuft täglich um 01:30, vor jeder Migration und auf Wunsch stündlich. Das Verlustfenster beträgt damit bis zu 24 Stunden, bei stündlicher Sicherung bis zu einer Stunde.
+
+1. Vorprüfung und Sperre gegen parallele Löschläufe.
+2. Signierter Prüfpunkt, also ein unterschriebener Stand der Prüfketten für Daten und Zugriffe (siehe [02 Änderungshistorie und Revisionssicherheit](02-aenderungshistorie-und-revisionssicherheit.md)).
+3. Eine Transaktion exportiert einen Snapshot (einen eingefrorenen Lesestand der Datenbank), liest darin Zeilenzahlen und Kettenkopf und startet `pg_dump` mit genau diesem Snapshot: Custom-Format, Komprimierung aus, Rolle `hv_backup`, Client passend zur Hauptversion des Servers.
+4. Rollen und Rolleneinstellungen werden ohne Passwörter als Referenzdatei abgelegt.
+5. Der Datenbankabzug wird auf Lesbarkeit geprüft (Inhaltsverzeichnis, Größenvergleich zum Vortag).
+6. Das Manifest, das Inhaltsverzeichnis der Sicherung, entsteht und wird signiert. Es enthält App-Version, Migrationsstand, PostgreSQL-Version, Hash und Größe des Abzugs, Zeilenzahlen je Tabelle, Anzahl, Gesamtgröße und einen Hash über die sortierte Hashliste der Dokumente, den Prüfpunkt und die Schlüsselkennungen.
+7. restic sichert Zwischenablage und Dokumentenablage mit festem Hostnamen und Kennzeichnungen, erst an das lokale Ziel und danach unabhängig an das externe Ziel.
+8. Das Ergebnis je Ziel wird in einer Tabelle festgehalten, die Zwischenablage geleert, die Warnungen werden aktualisiert.
+
+Durch den exportierten Snapshot passen Manifest und Abzug exakt zusammen. Das Custom-Format komprimiert in der Voreinstellung; komprimierte Abzüge kann restic kaum deduplizieren, deshalb bleibt die Komprimierung aus und restic komprimiert selbst. Dokumente sind unter ihrem Hash abgelegt und werden nie überschrieben, daher genügt die Reihenfolge „erst Datenbank, dann Dateien“. Zwei unabhängige Läufe statt einer Kopie von Ziel zu Ziel verhindern, dass ein Fehler im ersten Bestand in den zweiten wandert. Verworfen wurden eine Dateikopie des Datenverzeichnisses, das Directory-Format, `restic copy` zwischen den Zielen und das Zurückspielen von Rollen aus dem Backup.
+
+Eine Wiederherstellung auf einen beliebigen Zeitpunkt gibt es in Version 1.0 nicht. Ab Stufe 2 ist dafür ein dokumentiertes Zusatzprofil mit pgBackRest vorgesehen (2.60.1 vom 16.11.2026, PostgreSQL 19 seit 2.59 [22]). Als Pflichtbestandteil ist pgBackRest zu unsicher: Das Projekt hatte im April 2026 das Ende der Pflege angekündigt und wird seit Mai 2026 von einem Sponsorenkreis weitergeführt.
+
+## 7. Ziele und Aufräumen
+
+restic 0.19.1 vom 05.07.2026 [18] verschlüsselt alle Daten auf dem gesicherten Gerät, bevor sie es verlassen. Jedes Ziel ist ein eigener verschlüsselter Sicherungsbestand (bei restic „Repository“).
+
+| Ziel | Ort | Einordnung |
+|---|---|---|
+| A | Lokaler Bestand auf einem zweiten Datenträger | Immer vorgesehen. Gelbe Warnung, wenn er auf demselben Datenträger wie die Daten liegt. |
+| B | `rest-server` mit `--append-only` und `--private-repos` auf einem zweiten Gerät, über HTTPS mit eigenem Zugang | Neue Sicherungen sind möglich, Löschen und Ändern nicht [20]. Nur dieses Ziel ist als manipulationsfest belegt. |
+| B2 | Zwei Wechselplatten im wöchentlichen Tausch | Schwächere, aber zulässige Ersatzlösung mit gelber Warnung. Die App warnt, wenn länger als 8 Tage nicht getauscht wurde. |
+
+Für Ziel B wird ein zweites kleines Bündel „Backup-Gegenstelle“ geliefert: `rest-server` (neueste gefundene Version 0.14.0) und ein Wartungslauf mit eigenem Schlüssel für den Bestand. Der Nur-Anfügen-Betrieb schützt gegen einen übernommenen App-Server, nicht gegen root-Zugriff auf dem Backup-Gerät. Steht das zweite Gerät im selben Haus, schützt es nicht vor Brand und Diebstahl. S3-Speicher mit Objektsperre wird in Version 1.0 nicht angeboten: Laut restic-Forum unterstützt restic die Sperre nicht, und die Einrichtung von Hand gilt dort als sehr heikel [21].
+
+| Ziel | Wer räumt auf | Tägliche Stände | Wöchentliche Stände | Monatliche Stände |
+|---|---|---|---|---|
+| A | `worker` | 14 Tage | 3 Monate | 13 Monate |
+| B | Wartungslauf auf dem Backup-Gerät, nie der gesicherte Server | 35 Tage | 6 Monate | 13 Monate |
+
+Aufgeräumt wird nur mit zeitbasierten Regeln (`--keep-within` und die Varianten je Tag, Woche und Monat), nie mit Zählregeln: Bei Zählregeln kann ein Angreifer mit Anfüge-Zugriff echte Stände durch neue verdrängen [19]. Sicherungen vor Migrationen bleiben auf Ziel A 90 Tage. Die Obergrenze von 13 Monaten folgt aus dem Datenschutz: Gelöschte Daten müssen auch aus Backups verschwinden. Die gesetzliche Aufbewahrung erfüllt das Archiv in der App, nicht das Backup. Der Wartungslauf prüft wöchentlich einen Teil der Daten und schickt eine Alarm-Mail, wenn die neueste Sicherung älter als 48 Stunden ist; das ist das einzige Signal, das auch bei ausgefallenem Hauptserver ankommt.
+
+## 8. Warnschwellen
+
+Die stündliche Selbstprüfung ermittelt die Warnungen. Sie erscheinen als Banner in der Adminfläche; rote Warnungen gehen zusätzlich per E-Mail hinaus. Auf Wunsch kommt wöchentlich eine Mail „alles in Ordnung“; bleibt sie aus, stimmt etwas nicht.
+
+| Stufe | Auslöser | Schwelle |
+|---|---|---|
+| Rot | Letztes erfolgreiches Backup je Ziel | älter als 26 Stunden |
+| Rot | Wiederherstellungstest | älter als 35 Tage oder fehlgeschlagen |
+| Rot | Prüfung der Prüfketten | fehlgeschlagen |
+| Rot | Freier Platz | unter 10 Prozent oder unter dem Zweifachen der Datenbankgröße |
+| Gelb | Prüfung des restic-Bestands | älter als 8 Tage |
+| Gelb | Externes Nur-Anfügen-Ziel | fehlt; Dauerwarnung, nicht wegklickbar |
+| Gelb | Ziel A | liegt auf demselben Datenträger wie die Daten |
+| Gelb | Zertifikat | läuft in weniger als 14 Tagen ab |
+| Gelb | Uhrzeit des Geräts | weicht mehr als 60 Sekunden ab |
+| Gelb | App-Version | älter als 90 Tage |
+| Gelb | Pflegeende der PostgreSQL-Version | in weniger als 12 Monaten |
+| Gelb | Schlüsselpaket | liegt noch auf dem Server |
+
+## 9. Wiederherstellungstest
+
+Der Test läuft am ersten Sonntag im Monat nachts im `worker`, abwechselnd aus Ziel A und Ziel B.
+
+1. Platz prüfen, dann Datenbankabzug, Manifest und Signatur aus dem Bestand holen; Signatur und Hash prüfen.
+2. `pg_restore` in eine Wegwerf-Datenbank im selben Datenbankserver, mit der Rolle `hv_restoretest` und ohne Eigentümer- und Rechteangaben.
+3. Zeilenzahlen gegen das Manifest vergleichen und die Prüfketten prüfen.
+4. 200 zufällig gewählte Dokumente zurückholen und gegen ihre Hashes prüfen.
+5. `restic check` über ein wechselndes Zwanzigstel der Daten.
+6. Wegwerf-Datenbank löschen und das Ergebnis in der Adminfläche anzeigen.
+
+Der Test beim Betreiber zeigt, dass dessen Daten und Bestand lesbar, vollständig und in sich stimmig sind. Dass das Verfahren samt Rollen auf einer leeren Maschine funktioniert, zeigt die automatische Prüfung des Projekts bei jedem Release. Nicht abgedeckt ist, ob das ausgelagerte Schlüsselpaket des Betreibers noch stimmt und die Passphrase bekannt ist; dafür gibt es die jährliche Übung in den Betreiberpflichten. Verworfen wurden ein eigener Wegwerf-Datenbankserver im `worker` (rund 50 MB mehr Image, Schätzung) und das monatliche Zurückholen aller Dokumente.
+
+## 10. Wiederherstellung auf leerem Gerät
+
+Der Befehl `hv restore` läuft auf einem frischen Gerät mit Docker.
+
+1. Er fragt nach Schlüsselpaket und Passphrase, dem Backup-Ziel und der gewünschten Sicherung (Vorgabe: die neueste).
+2. Er stellt die Geheimnisse aus dem Schlüsselpaket her.
+3. Er lädt die App-Version und die PostgreSQL-Hauptversion, die im Manifest stehen.
+4. Er legt die Rollen an (`db-pflege`) und spielt Datenbankabzug und Dokumente zurück.
+5. Er prüft Manifest, Signatur, Zeilenzahlen und Prüfketten.
+6. Er startet die fristbasierten Löschläufe und gibt einen Bericht aus.
+
+Feste Rollen und die Versionsangabe im Manifest nehmen die drei üblichen Hürden weg: passende Server-Version, Rollen und der Aufruf von `pg_restore`. Die Anleitung hat drei Abschnitte: was man braucht, der eine Befehl, was danach zu tun ist (Hostnamen beibehalten wegen der Passkeys, das Zertifikat entsteht neu, in Variante C das Wurzelzertifikat neu verteilen). Zwei weitere Seiten beschreiben den Weg ohne die App mit restic, age und `pg_restore` von Hand, damit die Daten erreichbar bleiben, falls das Projekt endet. Einzelne feldverschlüsselte Werte lassen sich ohne die App nur mit einem kleinen Skript nach dokumentiertem Format entschlüsseln.
+
+Ein Backup enthält Daten, die in der App inzwischen gelöscht wurden. Deshalb laufen die Löschläufe sofort nach jeder Wiederherstellung; einzelne Löschungen auf Antrag aus der Zeit nach dem Backup muss der Betreiber anhand seiner eigenen Aufzeichnungen wiederholen. Nicht unterstützt werden die Wiederherstellung über die Weboberfläche und das Rückspielen einzelner Mandanten oder Datensätze; dafür gibt es Änderungshistorie und Archiv.
+
+## 11. Updates und Rückweg
+
+Jedes Release schreibt eine getestete Kombination aus App, PostgreSQL-Wartungsversion und Caddy fest; der Betreiber ändert nur `HV_VERSION`. Automatische Updates gibt es nicht, die Update-Prüfung im Netz ist in der Voreinstellung aus; auf Sicherheitsupdates weisen die Warnung zur App-Version und eine Mailingliste hin. Der Befehl `hv update` läuft so:
+
+1. Neue Images laden.
+2. `web` und `worker` stoppen.
+3. Sicherung vor der Migration an beide Ziele, mit eigener Kennzeichnung.
+4. `db-pflege` gleicht Rollen und Rechte ab.
+5. `migrate` führt die Migrationen aus und prüft die Trigger der Änderungshistorie.
+6. Dienste starten, Selbstprüfung ausführen, Ergebnis anzeigen.
+
+Jedes Release nennt die älteste Version, von der direkt aktualisiert werden darf; `migrate` verweigert größere Sprünge. Die Sicherung vor der Migration ist erzwungen, weil ein Update aus mehreren Migrationen halb durchlaufen kann; dann hilft nur der Datenbankabzug. Der Befehl `hv rollback` ist nur unmittelbar nach einem missglückten Update gedacht, denn er verwirft alle seither erfassten Daten:
+
+1. `web` und `worker` stoppen.
+2. Die seit dem Update entstandenen Einträge der Änderungshistorie als Datei exportieren.
+3. Datenbank aus der Sicherung vor der Migration neu aufbauen, alte Version setzen und starten.
+
+Rückwärtsmigrationen und ein Start-Skript, das beim Containerstart selbst sichert und migriert, wurden verworfen. Alle Releases bleiben dauerhaft abrufbar, weil alte Sicherungen die passende App-Version brauchen. Die automatische Prüfung spielt Neuinstallation, Update, Rückweg, Wiederherstellung auf leerer Maschine und Hauptversionswechsel auf amd64 und arm64 durch, damit dieser selten benutzte Code nicht unbemerkt bricht.
+
+| Komponente | Festlegung |
+|---|---|
+| Django bis Version 1.0 | Entwicklung auf 6.1.x (bei Planungsstand 6.1.4 vom 02.12.2026 [6]). Ab Januar 2027 läuft die automatische Prüfung zusätzlich gegen Vorabversionen von 6.2. Version 1.0 erscheint auf 6.2 LTS, der Version mit Langzeitpflege (erwartet April 2027, Sicherheitsupdates bis April 2030 [5]). |
+| Django danach | Jahrestakt ab Januar 2028 mit drei Jahren Pflege je Release [7]. Wechsel innerhalb von sechs Monaten nach Erscheinen, frühestens nach dem zweiten Wartungsrelease. |
+| Python | 3.14 als Basis, 3.15 nur in der automatischen Prüfung. |
+| Sicherheitsreleases | Korrekturen von Django, PostgreSQL und Caddy erscheinen innerhalb weniger Tage als App-Patch. |
+
+## 12. Logs und Diagnose
+
+Alle Dienste schreiben auf die Standardausgabe, Docker rotiert die Dateien (Abschnitt 1). Personenbezogene Daten sollen in keinem Log stehen.
+
+| Quelle | Regel |
+|---|---|
+| App | Zeit, Stufe, Anfrage-Kennung, Routenname, Statuscode und Dauer. Keine Nutzerkennung, keine IP-Adresse, keine Abfrageparameter, keine Formularinhalte. |
+| Fehler | Bereinigt (Ausnahmetyp, Stelle, Anfrage-Kennung) in einer Tabelle für die Diagnoseseite. Keine Fehlermails, kein externer Fehlerdienst. |
+| Caddy | Zugriffslog aus, bei Bedarf mit gekürzter IP-Adresse. |
+| PostgreSQL | Keine Protokollierung von Anweisungen, auch nicht bei Fehlern oder langsamen Abfragen; Parameterausgabe auf Länge 0. Für die Leistungsdiagnose nur `pg_stat_statements` in einem Diagnosemodus. |
+
+Welcher Nutzer zu einer Anfrage-Kennung gehört, steht nur im Zugriffsprotokoll in der Datenbank. Der Grund für die strenge Regel bei PostgreSQL: Django setzt mit psycopg 3 in der Voreinstellung die Werte clientseitig in den Text der Anweisung ein [4]. Ein Log langsamer oder fehlerhafter Anweisungen enthielte dann Namen, IBAN und Beträge im Klartext. Das ist eine Schlussfolgerung und wird im Vorab-Test nachgewiesen.
+
+Die Selbstprüfung hat zwei Stufen. Beim Start bricht sie ab, wenn eine dieser Bedingungen verletzt ist: Ergebnis von `check --deploy`, Geheimnisdateien vorhanden und nicht für alle lesbar, Laufzeitrolle weder Superuser noch Eigentümer, Trigger an allen Tabellen, Migrationen vollständig, PostgreSQL-Version unterstützt, `pg_dump` passend zur Server-Hauptversion, restic und age vorhanden. Stündlich prüft sie die Schwellen aus Abschnitt 8, dazu Speicherabbrüche des eigenen Containers, fehlgeschlagene Aufgaben und Rückstau.
+
+Die Diagnoseseite ist nur für Administratoren nach erneuter Anmeldung erreichbar. Sie zeigt Versionen, Profil, Speicher je Dienst, Datenbankgröße, Verbindungen, den Zeitplan mit letztem und nächstem Lauf, Backup-Läufe, Warnungen und TLS-Angaben und bietet ein Diagnosepaket ohne Personenbezug zum Herunterladen. Auf der Kommandozeile gibt es dafür `hv doctor`; Notbefehle (zweiten Faktor zurücksetzen, Backup jetzt, Kette prüfen) werden bei jedem Aufruf protokolliert. Ohne Anmeldung gibt es nur zwei Adressen ohne Details und ohne Versionsangaben: „Prozess lebt“ und „Datenbank erreichbar und Migrationen vollständig“. Docker prüft `db` über `pg_isready`, `web` über die zweite Adresse im 60-Sekunden-Takt und `worker` über das Alter einer Lebenszeichen-Datei. Einen Metrik-Endpunkt gibt es in Version 1.0 nicht.
+
+## 13. Betreiberpflichten
+
+- Datenträger verschlüsseln (LUKS oder die Verschlüsselung des Netzwerkspeichers), einschließlich Docker-Volumes und lokalem Backup-Datenträger.
+- Schlüsselpaket und Notfallblatt an zwei Orten außerhalb des Servers verwahren, die Passphrase getrennt davon; nach jedem Schlüsselwechsel neu exportieren und die Kopie auf dem Server löschen.
+- Ein externes Nur-Anfügen-Ziel auf einem zweiten Gerät einrichten und erreichbar halten, möglichst an einem anderen Ort; ersatzweise Wechselplatten wöchentlich tauschen und außer Haus lagern. Das Backup-Gerät selbst pflegen (Updates, Plattenplatz) und dessen Alarm-Mails lesen.
+- Warnungen in der Adminfläche mindestens wöchentlich ansehen oder Warnmails einrichten; auf rote Warnungen innerhalb eines Tages reagieren.
+- Einmal im Jahr eine vollständige Wiederherstellung auf einem anderen Gerät üben, nur mit Schlüsselpaket und externem Backup.
+- Sicherheitsupdates der App innerhalb von 14 Tagen einspielen, kritische schneller; Betriebssystem, Docker und Firmware des Netzwerkspeichers monatlich aktualisieren.
+- Den Hauptversionswechsel von PostgreSQL ausführen, wenn die App davor warnt (spätestens 12 Monate vor Pflegeende); das alte Datenverzeichnis erst nach Bestätigung löschen.
+- Nur Port 80 und 443 freigeben, den Datenbank-Port nie; SSH nur mit Schlüssel; Heimserver möglichst nur über VPN erreichbar machen.
+- Den Hostnamen nach der Einrichtung nicht mehr ändern und die Zeitsynchronisation des Geräts aktiv halten.
+- SSD statt SD-Karte verwenden, den Zustand der Datenträger und den freien Speicherplatz überwachen; eine unterbrechungsfreie Stromversorgung wird empfohlen.
+- Für jede Person ein eigenes Konto mit zweitem Faktor führen, Konten ausgeschiedener Personen sperren, mindestens zwei Administratoren haben oder das Notfallverfahren kennen.
+- Keine Handeingriffe in die Datenbank; Reparaturen nur über die protokollierten `hv`-Befehle.
+- Die Verfahrensdokumentation aus der mitgelieferten Vorlage ausfüllen und aktuell halten, einschließlich Datensicherungskonzept.
+- Datenschutz-Unterlagen führen: Verzeichnis der Verarbeitungstätigkeiten, Löschanträge zusätzlich außerhalb des Systems, Vorgehen bei Datenpannen; bei gemietetem Server einen Auftragsverarbeitungsvertrag mit dem Anbieter schließen.
+
+## 14. Vorab-Tests und offene Entscheidungen
+
+Acht Vorab-Tests gehören zu diesem Teil und laufen vor Baubeginn. Einordnung und Reihenfolge stehen in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md).
+
+| Vorab-Test | Frage | Fertig, wenn |
+|---|---|---|
+| Speicher- und Prozessormessung | Wie viel brauchen die Dienste wirklich, und hält das Sparprofil auf 2 GB? | Messwerte von drei Geräten (Mietserver mit 2 GB, Raspberry Pi 4 mit 4 GB, Mini-PC) liegen vor. Speicherlimits, Mindesthardware und App-Server sind daraus festgelegt. |
+| Aufgaben und Zeitsteuerung | Trägt `django-tasks-db` mit Planer-Thread, auch bei Absturz mitten in einer Aufgabe? | Die Version ist festgeschrieben und der Wiederanlauf dokumentiert. Es ist entschieden, ob das Paket bleibt oder die eigene Jobtabelle kommt. |
+| Backup von Ende zu Ende | Funktioniert der Ablauf samt Nur-Anfügen-Ziel, und scheitert ein Löschversuch dort? | Die Wiederherstellung auf leerer Maschine gelingt nur mit Schlüsselpaket und externem Ziel. Dauer, Speicher und Zuwachs je Tag sind gemessen. |
+| Hauptversionswechsel 18 nach 19 | Läuft der Wechsel mit Rollen, Rechten, Triggern und Sortierung sauber, samt Rückweg? | Ein Skriptlauf besteht alle Prüfungen, der Rückweg funktioniert. Die offiziellen Image-Tags sind festgestellt. |
+| Rollentrennung und Geheimnisse | Können `web` und `worker` die Geheimnisse von Superuser und Eigentümer wirklich nicht lesen? | Das Rechte-Schema für `./secrets` steht und der Angriffsversuch scheitert. `db-pflege` ist nachweislich wiederholbar. |
+| TLS in allen vier Varianten | Handelt Caddy den hybriden Schlüsselaustausch aus, und funktionieren die Heimnetz-Varianten samt Passkeys? | Je Variante liegt eine geprüfte Anleitung vor. Der Nachweis auf der Diagnoseseite ist geklärt. |
+| Personenbezug in Logs | Welche Einstellungen halten Personendaten aus allen Logs? | Die Logs enthalten keinen Testwert. Ein automatischer Test dafür läuft bei jeder Änderung. |
+| Update, Rückweg, Netzwerkspeicher | Übersteht das Update einen Fehler mitten in der Migration, und läuft das Bündel auf Synology und QNAP? | Der Rückweg stellt den Stand vor dem Update vollständig her. Eine Liste unterstützter Geräte mit Mindestversionen liegt vor. |
+
+Der Auftraggeber muss zu diesem Teil noch entscheiden:
+
+- Sind 2 GB RAM als Minimum und 4 GB als Empfehlung in Ordnung, und bleibt es bei Docker Compose als einzigem Auslieferungsweg?
+- Dürfen Installation, Update und Wiederherstellung einen Befehl im Terminal verlangen?
+- Ist ein zweites Gerät mit `rest-server` Pflicht, oder genügen Wechselplatten, und muss das Ziel außer Haus stehen?
+- Sind 13 Monate Aufbewahrung der Backups und die tägliche Sicherung als Voreinstellung einverstanden? Ist im Heimnetz ohne Domain die einmalige Installation des Wurzelzertifikats auf jedem Gerät zumutbar, und welche Netzwerkspeicher müssen sicher laufen?
+- Sind Warnmails über einen eigenen Mailzugang und eine abschaltbare Update-Prüfung im Netz gewünscht, und wird die Software öffentlich oder geschlossen verteilt?
+
+## Grenzen und nicht Geprüftes
+
+- Nichts wurde gebaut oder gemessen. Alle Angaben zu Arbeitsspeicher, Prozessor und Platte sind Schätzungen mit fremden Messungen an Minimal-Anwendungen als Anhaltspunkt. Die Fakten stammen aus Suchtreffern, nicht aus den Volltexten der Dokumentationen.
+- Nicht festgestellt sind die genauen Tag-Namen und die Verfügbarkeit der Images (`postgres` 18.7 und 19.0, Python 3.14 slim auf trixie), die PGDG-Pakete für Client 18 und 19 auf trixie und die neueste Version der Reihe Caddy 2.11.x (gefunden wurde 2.11.8 vom 04.11.2026 [17]). Offen ist auch, ob es nach restic 0.19.1 und `rest-server` 0.14.0 neuere Versionen gibt, welche Version von `django-tasks-db` aktuell ist (auf PyPI gefunden: 0.12.0, möglicherweise schon 0.13.0) und welche Versionen von psycopg und `psycopg_pool` gelten.
+- Unbelegt und im Vorab-Test zu zeigen: dass `pg_dump` den exportierten Snapshot wie geplant nutzt, dass die Rollenliste ohne Passwörter ohne Superuser-Rechte entsteht, dass der Locale-Anbieter `C.UTF-8` genügt und dass PostgreSQL-Logs bei Djangos Voreinstellung Klartextwerte enthielten.
+- Unbelegt sind der Wortlaut der restic-Dokumentation zu Zählregeln im Nur-Anfügen-Betrieb (nur ein Suchauszug lag vor), das Verhalten von Compose-Secrets bei Containern ohne root-Rechte und die Docker-Versionen auf Synology und QNAP.
+- Nicht untersucht wurden gemietete Nur-Anfügen-Ziele bei Speicheranbietern. Die rechtliche Bewertung der Backup-Aufbewahrung gegenüber Löschpflichten braucht Datenschutzberatung.
+- Welcher Lauf bei Wiederherstellung, Hauptversionswechsel und Sicherung vor der Migration welchen Teilschritt ausführt (`db-pflege`, `migrate` oder ein einmaliger Aufruf mit den Geheimnissen des `worker`), ist noch im Detail festzulegen.
+
+## Quellen
+
+1. [Docker Hub: offizielles postgres-Image][1]
+2. [PostgreSQL 19 Released (19.11.2026)][2]
+3. [PostgreSQL 18.7 Release Notes][3]
+4. [Django 6.1: Datenbank-Hinweise (PostgreSQL-Versionen, Bindung, Pool)][4]
+5. [Django 6.2 Release Notes (in Entwicklung)][5]
+6. [Django 6.1.4 Release Notes][6]
+7. [Django wechselt auf einen jährlichen Release-Takt][7]
+8. [psycopg 3: Verbindungspools][8]
+9. [Django-Ticket 37075: check in den Pool-Optionen][9]
+10. [django-tasks-db auf PyPI][10]
+11. [Gunicorn: Änderungen 2026][11]
+12. [SSD Nodes: Django und Flask auf einem VPS (Speicher je Worker)][12]
+13. [Postgres mit weniger als 150 MB Speicher][13]
+14. [PGConf.DE 2025: Speicherbedarf von PostgreSQL-Verbindungen][14]
+15. [PostgreSQL 18 und 19: Verwaltung der E/A-Worker][15]
+16. [Caddy 2.10.0: Versionshinweise][16]
+17. [Caddy: Release-Übersicht][17]
+18. [restic 0.19.1][18]
+19. [restic: Entfernen alter Sicherungen][19]
+20. [rest-server: README][20]
+21. [restic-Forum: S3-Objektsperre][21]
+22. [pgBackRest: Neuigkeiten (2.60.1)][22]
+23. [moby-Issue 40046: Compose-Secrets als Bind-Mount][23]
+24. [age 1.3.0][24]
+
+[1]: https://hub.docker.com/_/postgres/?tab=description
+[2]: https://postgresql.org/about/news/postgresql-19-released-3449
+[3]: https://postgresql.org/docs/current/release-18-7.html
+[4]: https://docs.djangoproject.com/en/6.1/ref/databases/
+[5]: https://docs.djangoproject.com/en/dev/releases/6.2/
+[6]: https://docs.djangoproject.com/en/stable/releases/6.1.4
+[7]: https://djangoproject.com/weblog/2026/aug/10/annual-release-cycle
+[8]: https://psycopg.org/psycopg3/docs/advanced/pool.html
+[9]: https://code.djangoproject.com/ticket/37075
+[10]: https://pypi.org/project/django-tasks-db/
+[11]: https://gunicorn.org/2026-news/
+[12]: https://www.ssdnodes.com/learn/django-vs-flask-on-a-vps
+[13]: https://stevenpg.com/posts/postgres-on-less-than-150mb-of-memory/
+[14]: https://postgresql.eu/events/pgconfde2025/schedule/session/6297-postgresql-connections-memory-usage-how-much-why-and-when
+[15]: https://www.cybrosys.com/research-and-development/postgres/how-to-understand-io-worker-management-in-postgresql-18-vs-postgresql-19
+[16]: https://newreleases.io/project/github/caddyserver/caddy/release/v2.10.0
+[17]: https://releasebot.io/updates/caddy
+[18]: https://restic.net/blog/2026-07-05/restic-0.19.1-released/
+[19]: https://restic.readthedocs.io/en/stable/060_forget.html
+[20]: https://raw.githubusercontent.com/restic/rest-server/master/README.md
+[21]: https://forum.restic.net/t/any-way-to-get-restic-to-work-with-s3-object-locking-or-a-read-only-key/6858
+[22]: https://pgbackrest.org/news.html
+[23]: https://www.github.com/moby/moby/issues/40046
+[24]: https://pkg.go.dev/filippo.io/age@v1.3.0
