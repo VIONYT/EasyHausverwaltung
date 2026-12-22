@@ -250,7 +250,7 @@ Schon in Stufe 1 führt das Buchungsjournal je Buchung mindestens zwei Zeilen mi
 | Aufgabe | Lösung |
 |---|---|
 | Flache Stammdaten (Kontakte, Objekte, Einheiten, Zähler, Zählerstände) und Listen-Exporte | `django-import-export` 4.4.8 (BSD, 17.12.2026, zieht `tablib` nach) [21], nur in der Adminfläche, mit Probelauf und Vorschau |
-| Fachimporte (Mietverträge mit Konditionen, Eröffnungssalden, Buchungen, Altdaten aus anderer Software) | eigener Stufenimport nach dem Ablauf unten |
+| Fachimporte (Mietverträge mit Konditionen, Kautionen, Eröffnungssalden und offene Posten zum Übernahmestichtag, Altdaten aus anderer Software; keine Buchungshistorie) | eigener Stufenimport nach dem Ablauf unten |
 | Export | UTF-8 mit Byte-Order-Marke, Semikolon, Dezimalkomma wählbar; Formelschutz für Zellen, die mit `=`, `+`, `-` oder `@` beginnen; jeder Export steht im Zugriffsprotokoll |
 | Vollständiger Export (Anbieterwechsel, Art. 20 DSGVO, Übergabepaket) | eigenes Kommando: ZIP mit einer CSV je Tabelle, Dokumenten, Hash-Manifest und Feldbeschreibung |
 

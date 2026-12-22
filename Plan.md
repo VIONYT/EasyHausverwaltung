@@ -94,7 +94,7 @@ Der Plan schlägt vor, solche Funktionen nach der Abnahme als fertig zu kennzeic
 
 ### Deine Entscheidungen
 
-Dokument 07 nennt 20 Entscheidungen, jeweils mit Empfehlung und der Folge, wenn anders entschieden wird. Sieben sind sofort nötig, weil Aufträge an Dritte und die Vorab-Tests daran hängen:
+Dokument 07 nennt 20 Entscheidungen, jeweils mit Empfehlung und der Folge, wenn anders entschieden wird. Dreizehn davon müssen vor M1 fallen (Nr. 1 bis 13). Sieben sind sofort nötig, weil Aufträge an Dritte und die Vorab-Tests daran hängen:
 
 1. **Passwortverfahren:** Ist Argon2id mit Salt und Pepper als Umsetzung der Vorgabe „Post-Quantum-Hashes“ in Ordnung?
 2. **Zusage zur Revisionssicherheit:** „manipulationserkennende, nur anfügbare Historie; unterstützt GoBD-konformen Betrieb“ statt „unveränderbar“ oder „zertifiziert“?
@@ -112,7 +112,7 @@ Dokument 07 nennt 20 Entscheidungen, jeweils mit Empfehlung und der Folge, wenn 
 
 ### Vorab-Tests
 
-Zwölf Vorab-Tests prüfen die Annahmen des Plans mit Wegwerf-Prototypen, deren Code nicht ins Produkt übernommen wird. Drei bestimmen die Architektur: der Kern der Änderungshistorie, der Nutzerbezug innerhalb der Datenbanktransaktion und die Ressourcenmessung auf zwei Referenzgeräten. Sie stehen in Dokument 07.
+Zwölf Vorab-Tests prüfen die Annahmen des Plans mit Wegwerf-Prototypen, deren Code nicht ins Produkt übernommen wird. Drei bestimmen die Architektur: der Kern der Änderungshistorie, der Nutzerbezug innerhalb der Datenbanktransaktion und die Ressourcenmessung auf zwei Referenzgeräten. Elf müssen vor dem ersten Meilenstein bestanden sein; der zwölfte prüft Fachdaten wie Kontoauszüge und Messdienst-Abrechnungen und läuft begleitend, weil er an Material Dritter hängt. Sie stehen in Dokument 07.
 
 ## Die größten Risiken
 
@@ -126,4 +126,4 @@ Zwölf Vorab-Tests prüfen die Annahmen des Plans mit Wegwerf-Prototypen, deren 
 - Nichts wurde gebaut, ausgeführt oder gemessen. Alle Angaben zu Arbeitsspeicher, Laufzeit und Umfang sind Schätzungen.
 - Rechtsregeln stammen aus der Recherche und sind nicht am Gesetzestext geprüft.
 - Versionsstände stammen aus dem Dezember 2026 und werden vor dem Baubeginn geprüft.
-- Die sieben Plandokumente wurden von Agenten geschrieben, automatisch auf Quellen, Verweise und Form geprüft und von drei Prüfern gegengelesen. Deren 54 Befunde sind eingearbeitet; die geänderten Stellen wurden nicht noch einmal gegengelesen.
+- Die sieben Plandokumente wurden von Agenten geschrieben, automatisch auf Quellen, Verweise und Form geprüft und von drei Prüfern gegengelesen. Deren 54 Befunde sind eingearbeitet. Zwei weitere Prüfer haben nur die geänderten Stellen nachgelesen; auch ihre 24 Befunde und 8 kleineren Hinweise sind eingearbeitet.

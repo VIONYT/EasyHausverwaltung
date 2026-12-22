@@ -43,7 +43,7 @@ Ein einziges App-Image dient `web`, `worker` und den Einmal-Läufen. Basis ist P
 
 Für Aufgaben gelten vier Regeln: Argumente enthalten nur Kennungen und nie Personendaten, Ergebnisse werden nach 14 Tagen gelöscht, die Aufgabentabellen sind von den Triggern der Änderungshistorie ausgenommen, und alle Aufrufe laufen über ein dünnes eigenes Modul. Das Modul begrenzt das Risiko, dass `django-tasks-db` noch eine Version 0.x mit einem einzelnen Betreuer ist; Rückfall ist eine eigene Jobtabelle (geschätzt 150 Zeilen). Schwere Bibliotheken (WeasyPrint, lxml) werden nur im `worker` und erst in der Aufgabe geladen; ein Test prüft, dass sie nach dem Start von `web` nicht geladen sind. Wegen des Pools darf der Nutzer- und Mandantenkontext nur transaktionslokal gesetzt werden, sonst wandern Sitzungswerte in fremde Anfragen (siehe [01 Architektur und Datenmodell](01-architektur-und-datenmodell.md)).
 
-Der Zeitplan in Ortszeit: Prüfpunkt und Prüfung der Prüfketten kurz nach Mitternacht, Backup 01:30, Sollstellung 02:30, Fristen 06:00, Selbstprüfung stündlich, Prüfung der restic-Bestände sonntags, Wiederherstellungstest am ersten Sonntag im Monat, Aufräumen von Sitzungen und Aufgabenergebnissen wöchentlich. Ein eindeutiger Schlüssel aus Aufgabe und Sollzeit verhindert Doppelläufe.
+Der Zeitplan in Ortszeit: Prüfpunkt und Prüfung der Prüfketten kurz nach Mitternacht, Backup 01:30, Sollstellung 02:30, Fristen 06:00, Selbstprüfung stündlich, Vollprüfung der Prüfketten (Prüfstufe B aus Dokument 02) und Prüfung der restic-Bestände sonntags, Wiederherstellungstest am ersten Sonntag im Monat, Aufräumen von Sitzungen und Aufgabenergebnissen wöchentlich. Ein eindeutiger Schlüssel aus Aufgabe und Sollzeit verhindert Doppelläufe.
 
 Verworfen wurden Werkzeuge mit eingebundenem `docker.sock` wie Watchtower (root-gleiche Rechte, umgeht die Sicherung vor der Migration), Kubernetes, Redis mit Celery, PgBouncer, eine Alpine-Basis, ein eigener Cron-Dienst und der App-Server Granian (widersprüchliche Speicherangaben, wird im Vorab-Test gegengeprüft). Ein Sammel-Container mit Prozess-Supervisor spart keinen Speicher, weil Prozesse und nicht Container den Speicher kosten, hebt aber die Trennung der Geheimnisse auf. Eine Variante ohne Docker (Debian 13 mit systemd) ist für Version 1.0 nicht vorgesehen.
 
@@ -150,9 +150,9 @@ Geheimnisse liegen als einzelne Dateien in `./secrets` und werden über Compose-
 | Schlüsselpaket | Festlegung |
 |---|---|
 | Entstehung | Auf der Kommandozeile mit `hv init`, später mit `hv keys export`; nie im Browser. |
-| Form | Eine mit age und Passphrase verschlüsselte Datei und ein Notfallblatt zum Ausdrucken mit Passphrase, Schlüsselpaket als QR-Code, Prüfcode und Wiederherstellungsanleitung (Aufbau in Dokument 03), abgelegt in `./export`. |
+| Form | Eine mit age und Passphrase verschlüsselte Datei und ein Notfallblatt zum Ausdrucken mit Passphrase, Schlüsselpaket als QR-Code, Prüfcode und Wiederherstellungsanleitung (Aufbau in Dokument 03), abgelegt in `./export`. Beides ist nach dem Ausdrucken und Wegkopieren vom Server zu entfernen. |
 | Inhalt | Pepper, Feldschlüssel samt noch benötigten Vorgängern, Suchschlüssel, `SECRET_KEY` samt Vorgängern, Signaturschlüssel, restic-Passwörter, Zugang zum Backup-Ziel (erst nach dessen Einrichtung; das Paket gilt danach als veraltet, bis `hv keys export` neu gelaufen und bestätigt ist), Fingerabdruck über alle Schlüsselkennungen, Kurzanleitung zur Wiederherstellung ohne die App. |
-| Warnungen | Solange das Paket noch auf dem Server liegt, und nach jedem Schlüsselwechsel, bis ein neues Paket bestätigt ist. Die Adminfläche zeigt den Fingerabdruck zum Vergleich mit dem Notfallblatt. |
+| Warnungen | Solange Paket oder Notfallblatt noch auf dem Server liegen, und nach jedem Schlüsselwechsel, bis ein neues Paket bestätigt ist. Die Adminfläche zeigt den Fingerabdruck zum Vergleich mit dem Notfallblatt. |
 | Abgrenzung | Die Schlüssel stehen bewusst nicht im restic-Bestand. |
 
 Für eine Erzeugung im Browser müsste der Web-Prozess alle Schlüssel lesen können; das widerspräche der Verteilung der Geheimnisse. age mit Passphrase ist ein symmetrisches Verfahren und lässt sich überall ohne die App entschlüsseln [24]. Weil die Schlüssel außerhalb des Backups liegen, legt ein erbeutetes Backup samt restic-Passwort weder feldverschlüsselte Werte noch den Pepper offen. Der Pepper gehört zur Passwortspeicherung mit Argon2id (64 MiB, 3 Durchläufe, Parallelität 1, 256 Bit Ausgabe, Salt je Passwort); die Zustimmung des Auftraggebers zu dieser Umsetzung steht noch aus.
@@ -175,7 +175,7 @@ In allen Varianten gilt ein fester Hostname, keine IP-Adresse. Passkeys (Anmeldu
 Das Backup ist eine Aufgabe im `worker`. Sie läuft täglich um 01:30, vor jeder Migration und auf Wunsch stündlich. Das Verlustfenster beträgt damit bis zu 24 Stunden, bei stündlicher Sicherung bis zu einer Stunde.
 
 1. Vorprüfung und Sperre gegen parallele Löschläufe.
-2. Signierter Prüfpunkt, also ein unterschriebener Stand der Prüfketten für Daten und Zugriffe (siehe [02 Änderungshistorie und Revisionssicherheit](02-aenderungshistorie-und-revisionssicherheit.md)). Dazu wird das Kettensegment seit dem letzten Prüfpunkt in ein eigenes Segmentverzeichnis neben der Dokumentenablage geschrieben, das nie geleert wird.
+2. Signierter Prüfpunkt, also ein unterschriebener Stand der Prüfketten für Daten und Zugriffe (siehe [02 Änderungshistorie und Revisionssicherheit](02-aenderungshistorie-und-revisionssicherheit.md)). Dazu wird das Kettensegment vom Ende des vorigen Segments bis zu diesem Prüfpunkt in ein eigenes Segmentverzeichnis neben der Dokumentenablage geschrieben, das nie geleert wird.
 3. Eine Transaktion exportiert einen Snapshot (einen eingefrorenen Lesestand der Datenbank), liest darin Zeilenzahlen und Kettenkopf und startet `pg_dump` mit genau diesem Snapshot: Custom-Format, Komprimierung aus, Rolle `hv_backup`, Client passend zur Hauptversion des Servers.
 4. Rollen und Rolleneinstellungen werden ohne Passwörter als Referenzdatei abgelegt.
 5. Der Datenbankabzug wird auf Lesbarkeit geprüft (Inhaltsverzeichnis, Größenvergleich zum Vortag).
@@ -218,6 +218,8 @@ Die stündliche Selbstprüfung ermittelt die Warnungen. Sie erscheinen als Banne
 | Rot | Letzter signierter Prüfpunkt | älter als 26 Stunden |
 | Gelb | Prüfung vom zweiten Gerät | seit 35 Tagen kein Ergebnis eingetragen |
 | Rot | Freier Platz | unter 10 Prozent oder unter dem Zweifachen der Datenbankgröße |
+| Rot | Löschvorschlag nach einer Wiederherstellung | noch nicht bestätigt |
+| Gelb | Vollprüfung der Prüfketten | älter als 8 Tage |
 | Gelb | Prüfung des restic-Bestands | älter als 8 Tage |
 | Gelb | Externes Nur-Anfügen-Ziel | fehlt; Dauerwarnung, nicht wegklickbar |
 | Gelb | Ziel A | liegt auf demselben Datenträger wie die Daten |
@@ -233,7 +235,7 @@ Der Test läuft am ersten Sonntag im Monat nachts im `worker`, abwechselnd aus Z
 
 1. Platz prüfen, dann Datenbankabzug, Manifest und Signatur aus dem Bestand holen; Signatur und Hash prüfen.
 2. `pg_restore` in eine Wegwerf-Datenbank im selben Datenbankserver, mit der Rolle `hv_restoretest` und ohne Eigentümer- und Rechteangaben.
-3. Zeilenzahlen gegen das Manifest vergleichen und die Prüfketten prüfen.
+3. Zeilenzahlen gegen das Manifest vergleichen und die Vollprüfung der Prüfketten ausführen (Prüfstufe B aus Dokument 02), einschließlich des Abgleichs von Tabelleninhalt und Journal.
 4. 200 zufällig gewählte Dokumente zurückholen und gegen ihre Hashes prüfen.
 5. `restic check` über ein wechselndes Zwanzigstel der Daten.
 6. Wegwerf-Datenbank löschen und das Ergebnis in der Adminfläche anzeigen.
@@ -247,8 +249,8 @@ Der Befehl `hv restore` läuft auf einem frischen Gerät mit Docker.
 1. Er fragt nach Schlüsselpaket und Passphrase, dem Backup-Ziel und der gewünschten Sicherung (Vorgabe: die neueste).
 2. Er stellt die Geheimnisse aus dem Schlüsselpaket her.
 3. Er lädt die App-Version und die PostgreSQL-Hauptversion, die im Manifest stehen.
-4. Er legt die Rollen an (`db-pflege`) und spielt Datenbankabzug und Dokumente zurück. Den Event-Trigger der Änderungshistorie legt `db-pflege` erst danach an (Dokument 02).
-5. Er prüft Manifest, Signatur, Zeilenzahlen und Prüfketten und schreibt das signierte Ereignis „Wiederherstellung“ in die Kette (Dokument 02).
+4. Er legt die Rollen an (`db-pflege`) und spielt Datenbankabzug, Dokumente und Segmentverzeichnis zurück. Den Event-Trigger der Änderungshistorie legt `db-pflege` erst danach an (Dokument 02).
+5. Er prüft Manifest, Signatur, Zeilenzahlen und Prüfketten, schreibt das Ereignis „Wiederherstellung“ ins Journal und erzeugt sofort einen Prüfpunkt, der den zurückgespielten Kettenkopf als eigene signierte Zeile trägt (Dokument 02).
 6. Er erzeugt den fristbasierten Löschvorschlag neu und gibt einen Bericht aus. Gelöscht wird erst, wenn ein Administrator den Vorschlag nach erneuter Anmeldung bestätigt hat (Regel aus 02); bis dahin zeigt die Adminfläche eine rote Warnung.
 
 Feste Rollen und die Versionsangabe im Manifest nehmen die drei üblichen Hürden weg: passende Server-Version, Rollen und der Aufruf von `pg_restore`. Die Anleitung hat drei Abschnitte: was man braucht, der eine Befehl, was danach zu tun ist (Hostnamen beibehalten wegen der Passkeys, das Zertifikat entsteht neu, in Variante C das Wurzelzertifikat neu verteilen). Zwei weitere Seiten beschreiben den Weg ohne die App mit restic, age und `pg_restore` von Hand, damit die Daten erreichbar bleiben, falls das Projekt endet. Einzelne feldverschlüsselte Werte lassen sich ohne die App nur mit einem kleinen Skript nach dokumentiertem Format entschlüsseln.
@@ -259,7 +261,7 @@ Ein Backup enthält Daten, die in der App inzwischen gelöscht wurden. Deshalb e
 
 Jedes Release schreibt eine getestete Kombination aus App, PostgreSQL-Wartungsversion und Caddy fest; der Betreiber ändert nur `HV_VERSION`. Weil die Digests von PostgreSQL und Caddy, die Konfigurationsvorlagen und das Skript `hv` im Bündel und nicht in der `.env` stehen, holt `hv update` als ersten Schritt das Bündel der neuen Version, prüft dessen Prüfsumme und ersetzt diese Dateien. Verteilweg und Prüfung des Bündels sind noch festzulegen (Entscheidung 3 in 07). Automatische Updates gibt es nicht, die Update-Prüfung im Netz ist in der Voreinstellung aus; auf Sicherheitsupdates weisen die Warnung zur App-Version und eine Mailingliste hin. Der Befehl `hv update` läuft so:
 
-1. Neue Images laden.
+1. Bündel der neuen Version holen und prüfen, neue Images laden.
 2. `web` und `worker` stoppen.
 3. Sicherung vor der Migration an beide Ziele, mit eigener Kennzeichnung.
 4. `db-pflege` gleicht Rollen und Rechte ab.
@@ -270,7 +272,7 @@ Jedes Release nennt die älteste Version, von der direkt aktualisiert werden dar
 
 1. `web` und `worker` stoppen.
 2. Die seit dem Update entstandenen Einträge der Änderungshistorie als Datei exportieren.
-3. Datenbank aus der Sicherung vor der Migration neu aufbauen, alte Version setzen und starten.
+3. Datenbank aus der Sicherung vor der Migration neu aufbauen (Event-Trigger erst nach `pg_restore`, wie bei `hv restore`), das Ereignis „Wiederherstellung“ samt Prüfpunkt schreiben (Dokument 02), alte Version setzen und starten.
 
 Rückwärtsmigrationen und ein Start-Skript, das beim Containerstart selbst sichert und migriert, wurden verworfen. Alle Releases bleiben dauerhaft abrufbar, weil alte Sicherungen die passende App-Version brauchen. Die automatische Prüfung spielt Neuinstallation, Update, Rückweg, Wiederherstellung auf leerer Maschine und Hauptversionswechsel auf amd64 und arm64 durch, damit dieser selten benutzte Code nicht unbemerkt bricht.
 
@@ -326,7 +328,7 @@ Acht Vorab-Tests gehören zu diesem Teil und laufen vor Baubeginn. Einordnung un
 | Backup von Ende zu Ende | Funktioniert der Ablauf samt Nur-Anfügen-Ziel, und scheitert ein Löschversuch dort? | Die Wiederherstellung auf leerer Maschine gelingt nur mit Schlüsselpaket und externem Ziel. Dauer, Speicher und Zuwachs je Tag sind gemessen. |
 | Hauptversionswechsel 18 nach 19 | Läuft der Wechsel mit Rollen, Rechten, Triggern und Sortierung sauber, samt Rückweg? | Ein Skriptlauf besteht alle Prüfungen, der Rückweg funktioniert. Die offiziellen Image-Tags sind festgestellt. |
 | Rollentrennung und Geheimnisse | Können `web` und `worker` die Geheimnisse von Superuser und Eigentümer wirklich nicht lesen? | Das Rechte-Schema für `./secrets` steht und der Angriffsversuch scheitert. `db-pflege` ist nachweislich wiederholbar. |
-| TLS in allen vier Varianten | Handelt Caddy den hybriden Schlüsselaustausch aus, und funktionieren die Heimnetz-Varianten samt Passkeys? | Je Variante liegt eine geprüfte Anleitung vor. Der Nachweis auf der Diagnoseseite ist geklärt. |
+| TLS in allen vier Varianten | Handelt Caddy den hybriden Schlüsselaustausch aus, und funktionieren die Heimnetz-Varianten samt Passkeys? | Für jede Variante, die Version 1.0 als geprüften Weg anbietet, liegt eine geprüfte Anleitung vor; Variante B wird hier nur erprobt und bleibt in Version 1.0 dokumentiert, aber ungeprüft. Der Nachweis auf der Diagnoseseite ist geklärt. |
 | Personenbezug in Logs | Welche Einstellungen halten Personendaten aus allen Logs? | Die Logs enthalten keinen Testwert. Ein automatischer Test dafür läuft bei jeder Änderung. |
 | Update, Rückweg, Netzwerkspeicher | Übersteht das Update einen Fehler mitten in der Migration, und läuft das Bündel auf Synology und QNAP? | Der Rückweg stellt den Stand vor dem Update vollständig her. Eine Liste unterstützter Geräte mit Mindestversionen liegt vor. |
 
