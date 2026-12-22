@@ -188,7 +188,7 @@ Ein Prüfpunkt ist eine kleine Textdatei mit festen Zeilen: Formatversion, Insta
 | Punkt | Festlegung |
 |---|---|
 | Signaturen | Zwei getrennte Signaturen über genau diese Bytes: Ed25519 als klassisches Verfahren und ML-DSA-65 als Verfahren, das auch Quantencomputern standhalten soll. Gültig ist ein Prüfpunkt nur, wenn beide stimmen. |
-| Zeitpunkte | Bei jedem Backup, mindestens täglich, sowie vor und nach jeder Migration |
+| Zeitpunkte | Bei jedem Backup, mindestens täglich, vor und nach jeder Migration sowie nach jeder Wiederherstellung |
 | Erzeuger | Nur der Dienst `worker`. Die Datenbank nimmt einen Prüfpunkt nur an, wenn Nummer und Prüfsumme zur Kette passen. |
 | Schlüssel | Entstehen mit `hv init` auf der Kommandozeile, liegen als Dateien mit Modus 0600 vor und sind nur in `worker` eingehängt. Öffentliche Schlüssel und Fingerabdrücke stehen im Einrichtungsprotokoll und in der Adminfläche. Ein Schlüsselwechsel ist ein Journalereignis, das der alte Schlüssel gegenzeichnet. |
 | Bibliothek | `cryptography` 51.0.0 (Changelog-Eintrag vom 01.12.2026) [10]. Rückfall ist die OpenSSL-Kommandozeile ab 3.5 im Image [11]. |
@@ -246,7 +246,7 @@ Es gilt derselbe Grundsatz wie beim Journal: vorhanden und Prüfsumme stimmt, od
 | `BELEG` | Rechnungen, Kontoauszüge, Buchungsbelege | 8 Jahre, harte Frist | belegt [16] |
 | `BRIEF` | Geschäftsbriefe | 6 Jahre | belegt [16] |
 | `SYSTEM` | Nutzer, Rollen, Rechte, Konfiguration | 10 Jahre | eigener Vorschlag, unbestätigt |
-| `VERTRAG`, `STAMM` | Verträge und Stammdaten | 3 Jahre ab Vertragsende (Verjährung); bei steuerlichem Bezug wie `BELEG` | eigener Vorschlag, unbestätigt |
+| `VERTRAG`, `STAMM` | Verträge und Stammdaten | 3 Jahre ab Vertragsende (Verjährung); Tabellen mit steuerlichem Bezug tragen die Klasse `BELEG` | eigener Vorschlag, unbestätigt |
 | `INTERESSENT` | Daten von Mietinteressenten | 6 Monate nach Absage | aus der Fachrecherche [17] |
 | `ZUGRIFF` | Zugriffs- und Sicherheitsereignisse | 12 Monate, einstellbar von 6 bis 24 | eigener Vorschlag |
 | `DAUERHAFT` | Beschluss-Sammlung der Wohnungseigentümergemeinschaft (Stufe 3) | unbegrenzt | vorgesehen |

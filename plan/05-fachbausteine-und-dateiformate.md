@@ -377,7 +377,7 @@ Verworfen wurden `schwifty` 2026.11.4 (die IBAN-Prüfung leistet `python-stdnum`
 
 ## Vorab-Tests und Betreiberpflichten
 
-Diese Tests müssen vor dem Bau der jeweiligen Stufe abgeschlossen sein. Einordnung, Reihenfolge und Risiken stehen in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md) und [06 Meilensteine](06-meilensteine.md).
+Diese Tests müssen vor dem Bau der jeweiligen Stufe abgeschlossen sein; ausgenommen sind die vier Fachdaten-Tests der Stufe 1, die Dokument 07 als Vorab-Test 12 begleitend führt: VPI-Datensatz und Regelwerk-Erstbefüllung vor M7, Kontoauszug-Korpus vor M10, Messdienst-Abrechnungen vor M15. Einordnung, Reihenfolge und Risiken stehen in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md) und [06 Meilensteine](06-meilensteine.md).
 
 | Vorab-Test | Vor Stufe | Vorgehen | Fertig, wenn |
 |---|---|---|---|

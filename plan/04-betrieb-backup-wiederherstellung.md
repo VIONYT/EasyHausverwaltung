@@ -227,7 +227,7 @@ Die stündliche Selbstprüfung ermittelt die Warnungen. Sie erscheinen als Banne
 | Gelb | Uhrzeit des Geräts | weicht mehr als 60 Sekunden ab |
 | Gelb | App-Version | älter als 90 Tage |
 | Gelb | Pflegeende der PostgreSQL-Version | in weniger als 12 Monaten |
-| Gelb | Schlüsselpaket | liegt noch auf dem Server |
+| Gelb | Schlüsselpaket oder Notfallblatt | liegt noch auf dem Server |
 
 ## 9. Wiederherstellungstest
 
@@ -250,7 +250,7 @@ Der Befehl `hv restore` läuft auf einem frischen Gerät mit Docker.
 2. Er stellt die Geheimnisse aus dem Schlüsselpaket her.
 3. Er lädt die App-Version und die PostgreSQL-Hauptversion, die im Manifest stehen.
 4. Er legt die Rollen an (`db-pflege`) und spielt Datenbankabzug, Dokumente und Segmentverzeichnis zurück. Den Event-Trigger der Änderungshistorie legt `db-pflege` erst danach an (Dokument 02).
-5. Er prüft Manifest, Signatur, Zeilenzahlen und Prüfketten, schreibt das Ereignis „Wiederherstellung“ ins Journal und erzeugt sofort einen Prüfpunkt, der den zurückgespielten Kettenkopf als eigene signierte Zeile trägt (Dokument 02).
+5. Er prüft Manifest, Signatur und Zeilenzahlen, führt die Vollprüfung der Prüfketten aus (Prüfstufe B aus Dokument 02), schreibt das Ereignis „Wiederherstellung“ ins Journal und erzeugt sofort einen Prüfpunkt, der den zurückgespielten Kettenkopf als eigene signierte Zeile trägt (Dokument 02).
 6. Er erzeugt den fristbasierten Löschvorschlag neu und gibt einen Bericht aus. Gelöscht wird erst, wenn ein Administrator den Vorschlag nach erneuter Anmeldung bestätigt hat (Regel aus 02); bis dahin zeigt die Adminfläche eine rote Warnung.
 
 Feste Rollen und die Versionsangabe im Manifest nehmen die drei üblichen Hürden weg: passende Server-Version, Rollen und der Aufruf von `pg_restore`. Die Anleitung hat drei Abschnitte: was man braucht, der eine Befehl, was danach zu tun ist (Hostnamen beibehalten wegen der Passkeys, das Zertifikat entsteht neu, in Variante C das Wurzelzertifikat neu verteilen). Zwei weitere Seiten beschreiben den Weg ohne die App mit restic, age und `pg_restore` von Hand, damit die Daten erreichbar bleiben, falls das Projekt endet. Einzelne feldverschlüsselte Werte lassen sich ohne die App nur mit einem kleinen Skript nach dokumentiertem Format entschlüsseln.
@@ -272,7 +272,7 @@ Jedes Release nennt die älteste Version, von der direkt aktualisiert werden dar
 
 1. `web` und `worker` stoppen.
 2. Die seit dem Update entstandenen Einträge der Änderungshistorie als Datei exportieren.
-3. Datenbank aus der Sicherung vor der Migration neu aufbauen (Event-Trigger erst nach `pg_restore`, wie bei `hv restore`), das Ereignis „Wiederherstellung“ samt Prüfpunkt schreiben (Dokument 02), alte Version setzen und starten.
+3. Datenbank aus der Sicherung vor der Migration neu aufbauen (Event-Trigger erst nach `pg_restore`, wie bei `hv restore`), das Segmentverzeichnis auf den Stand dieser Sicherung zurücksetzen (später geschriebene Segmente kommen zum Export aus Schritt 2), alte Version setzen, das Ereignis „Wiederherstellung“ samt Prüfpunkt schreiben (Dokument 02) und starten.
 
 Rückwärtsmigrationen und ein Start-Skript, das beim Containerstart selbst sichert und migriert, wurden verworfen. Alle Releases bleiben dauerhaft abrufbar, weil alte Sicherungen die passende App-Version brauchen. Die automatische Prüfung spielt Neuinstallation, Update, Rückweg, Wiederherstellung auf leerer Maschine und Hauptversionswechsel auf amd64 und arm64 durch, damit dieser selten benutzte Code nicht unbemerkt bricht.
 
