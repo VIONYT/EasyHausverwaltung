@@ -8,7 +8,7 @@ Teil des Umsetzungsplans, Übersicht in [Plan.md](../Plan.md). Stand: 22.12.2026
 - Eine Prüfkette verbindet alle Einträge über Prüfsummen. Signierte Prüfpunkte verlassen den Server, und ein Prüfprogramm auf einem zweiten Gerät erkennt, ob ein früherer Stand nachträglich verändert wurde.
 - Löschung nach Fristablauf entfernt Inhalte, ohne die Kette zu brechen. Vorzeitiges oder unprotokolliertes Löschen meldet die Prüfung.
 - Buchungen und die Datenbankzeilen archivierter Dokumente kann die Anwendung nicht ändern, weil ihr in der Datenbank das Änderungsrecht fehlt. Die Dateien selbst kann der Anwendungsprozess überschreiben oder löschen; das verhindert die Software nicht, sie erkennt es im Prüflauf, und ein Löschereignis vor Fristende zählt dort als Fehler, außer in den vorzeitig löschbaren Klassen. Eine Korrektur ist ein Storno oder eine neue Version.
-- Zugesagt wird die Erkennung von Manipulation, nicht ihre Verhinderung. Wer Root-Rechte auf dem Server oder Superuser-Rechte in der Datenbank hat, kann die Historie fälschen; das fällt nur auf, wenn Prüfpunkte vorher ausgelagert wurden.
+- Zugesagt wird die Erkennung von Manipulation, nicht ihre Verhinderung. Wer Root-Rechte auf dem Server oder Superuser-Rechte in der Datenbank hat, kann die Historie fälschen; das fällt nur auf, wenn Prüfpunkte vorher ausgelagert wurden. Der Auftraggeber hat dieser Produktaussage am 22.12.2026 zugestimmt.
 - Der Kern ist ein sicherheitskritischer Eigenbau mit dem einheitlichen Namen `protokoll` für Django-App und Datenbankschema, weil keine der vier geprüften Bibliotheken genügt. Er muss vor den Fachfunktionen entstehen. Schätzung: 400 bis 600 Zeilen Datenbankcode, 1200 bis 1800 Zeilen Python und mindestens ebenso viel Testcode.
 
 ## Wie die Erfassung funktioniert
@@ -44,7 +44,7 @@ Der Kern besteht aus der Django-App `protokoll` und aus Datenbankfunktionen in P
 
 ## Aufbau des Journals
 
-Jeder Journaleintrag besteht aus drei Zeilen in drei Tabellen mit demselben Schlüssel aus `kette_id` und `seq`, der laufenden Nummer. Die Trennung erlaubt es, Inhalte nach Fristablauf zu löschen, ohne die Kette anzufassen. Die Kette allein enthält nur gesalzene Prüfsummen und Nummern, keine lesbaren Inhalte. Solange Kopf, Nutzlast und Salz auf dem Server liegen, sind diese Prüfsummen für den Betreiber einem Eintrag zuordenbar und damit allenfalls pseudonym; ob sie außerhalb des Servers als personenbezogen gelten, klärt die Datenschutzberatung, bevor Kettensegmente an Dritte gehen.
+Jeder Journaleintrag besteht aus drei Zeilen in drei Tabellen mit demselben Schlüssel aus `kette_id` und `seq`, der laufenden Nummer. Die Trennung erlaubt es, Inhalte nach Fristablauf zu löschen, ohne die Kette anzufassen. Die Kette allein enthält nur gesalzene Prüfsummen und Nummern, keine lesbaren Inhalte. Solange Kopf, Nutzlast und Salz auf dem Server liegen, sind diese Prüfsummen für den Betreiber einem Eintrag zuordenbar und damit allenfalls pseudonym; ob sie außerhalb des Servers als personenbezogen gelten, ist ungeklärt und bleibt es vorerst, weil nach der Entscheidung des Auftraggebers vom 22.12.2026 keine Datenschutzberatung beauftragt wird. Der Punkt steht bei den Risiken; der Betreiber bewertet ihn selbst, bevor er Kettensegmente an Dritte gibt.
 
 | Tabelle im Schema `protokoll` | Inhalt | Lebensdauer |
 |---|---|---|
@@ -55,7 +55,7 @@ Jeder Journaleintrag besteht aus drei Zeilen in drei Tabellen mit demselben Schl
 | `pruefpunkt`, `pruefung_lauf` | signierte Prüfpunkte und Ergebnisse der Prüfläufe | dauerhaft |
 | `aufbewahrungsklasse` | Mindestfrist je Klasse und Kennzeichen „harte Frist“ und „vorzeitig löschbar“ | Änderung nur durch eine Migration |
 
-Das Salz ist ein Zufallswert, der in die Prüfsumme eingeht. Als Aktion sind Einfügen, Ändern, Löschen, Leeren einer Tabelle, Schemaänderung und Ereignis vorgesehen. Verworfen wurden eine einzige Tabelle, deren Nutzlastspalte beim Löschen geleert wird (das weicht „nur anfügen“ auf), eine Tabelle je Modell und ein Merkle-Baum nach RFC 6962, der für diese Größe unnötig ist. Für den Kern gelten diese Regeln:
+Das Salz ist ein Zufallswert, der in die Prüfsumme eingeht. Als Aktion sind Einfügen, Ändern, Löschen, Leeren einer Tabelle, Schemaänderung und Ereignis vorgesehen. Als Ereignis stehen im Journal auch zwei Bestätigungen des Nutzers, jeweils mit Akteur und Zeit: die Übernahme eines mitgelieferten Mustertexts als eigene Vorlage samt Bestätigung des Hinweises auf den ungeprüften Mustertext und die Bestätigung des Buchungsschemas vor dem ersten Buchungslauf; Änderungen an Vorlagen, Kontenplan und Kontenfindung erfasst der Trigger wie jede andere Fachänderung. Verworfen wurden eine einzige Tabelle, deren Nutzlastspalte beim Löschen geleert wird (das weicht „nur anfügen“ auf), eine Tabelle je Modell und ein Merkle-Baum nach RFC 6962, der für diese Größe unnötig ist. Für den Kern gelten diese Regeln:
 
 - Auf allen Kerntabellen gibt es nur Einfügen und Löschen, nie Ändern. Gelöscht wird nur an Kopf und Nutzlast und nur über die Redaktionsfunktion aus dem Abschnitt zur Löschung.
 - Das Journal hat keine Fremdschlüssel auf Fachtabellen. Version 1 verzichtet auf Partitionierung.
@@ -163,7 +163,7 @@ Der Prüfer verarbeitet damit nur gespeicherte Bytes und muss die JSON-Ausgabe v
 
 ## Löschung nach DSGVO
 
-Löschen heißt im Journal: Kopfzeile, Nutzlastzeile oder beide werden samt Salz entfernt, das Kettenglied bleibt. Ohne Salz lässt sich aus der verbleibenden Prüfsumme auch ein kurzer Inhalt nicht erraten. Ob die verbleibende Prüfsumme rechtlich als gelöscht gilt, ist nicht abschließend geklärt. Löschen darf nur die Redaktionsfunktion, und sie prüft die Fristen selbst:
+Löschen heißt im Journal: Kopfzeile, Nutzlastzeile oder beide werden samt Salz entfernt, das Kettenglied bleibt. Ohne Salz lässt sich aus der verbleibenden Prüfsumme auch ein kurzer Inhalt nicht erraten. Ob die verbleibende Prüfsumme rechtlich als gelöscht gilt, ist nicht abschließend geklärt und bleibt offen, weil vorerst keine Datenschutzberatung beauftragt wird (Entscheidung des Auftraggebers vom 22.12.2026); der Punkt steht bei den Risiken und als Hinweis bei den Pflichten des Betreibers. Löschen darf nur die Redaktionsfunktion, und sie prüft die Fristen selbst:
 
 1. Jede Tabelle hat eine Aufbewahrungsklasse mit Mindestfrist und den Kennzeichen „harte Frist“ und „vorzeitig löschbar“.
 2. Bei harter Frist (Buchungen, Belege) lehnt die Funktion ab, solange das Ende des Kalenderjahres des Eintrags zuzüglich der Frist nicht erreicht ist.
@@ -245,13 +245,13 @@ Es gilt derselbe Grundsatz wie beim Journal: vorhanden und Prüfsumme stimmt, od
 | `BUCH` | Bücher, Journale, Abschlüsse | 10 Jahre, harte Frist | belegt [16] |
 | `BELEG` | Rechnungen, Kontoauszüge, Buchungsbelege | 8 Jahre, harte Frist | belegt [16] |
 | `BRIEF` | Geschäftsbriefe | 6 Jahre | belegt [16] |
-| `SYSTEM` | Nutzer, Rollen, Rechte, Konfiguration | 10 Jahre | eigener Vorschlag, unbestätigt |
-| `VERTRAG`, `STAMM` | Verträge und Stammdaten | 3 Jahre ab Vertragsende (Verjährung); Tabellen mit steuerlichem Bezug tragen die Klasse `BELEG` | eigener Vorschlag, unbestätigt |
-| `INTERESSENT` | Daten von Mietinteressenten | 6 Monate nach Absage | aus der Fachrecherche [17] |
-| `ZUGRIFF` | Zugriffs- und Sicherheitsereignisse | 12 Monate, einstellbar von 6 bis 24 | eigener Vorschlag |
+| `SYSTEM` | Nutzer, Rollen, Rechte, Konfiguration | 10 Jahre | eigener Vorschlag, einstellbar, nicht datenschutzrechtlich bestätigt |
+| `VERTRAG`, `STAMM` | Verträge und Stammdaten | 3 Jahre ab Vertragsende (Verjährung); Tabellen mit steuerlichem Bezug tragen die Klasse `BELEG` | eigener Vorschlag, einstellbar, nicht datenschutzrechtlich bestätigt |
+| `INTERESSENT` | Daten von Mietinteressenten | 6 Monate nach Absage | Vorschlag aus der Fachrecherche [17], einstellbar, nicht datenschutzrechtlich bestätigt |
+| `ZUGRIFF` | Zugriffs- und Sicherheitsereignisse | 12 Monate, einstellbar von 6 bis 24 | eigener Vorschlag, nicht datenschutzrechtlich bestätigt |
 | `DAUERHAFT` | Beschluss-Sammlung der Wohnungseigentümergemeinschaft (Stufe 3) | unbegrenzt | vorgesehen |
 
-Als „vorzeitig löschbar“ sind nur `INTERESSENT` und `STAMM` gekennzeichnet, damit Löschanträge erfüllbar sind; Tabellen mit Stammdaten, die steuerlichen Bezug haben, tragen deshalb die Klasse `BELEG` und nicht `STAMM`; in allen anderen Klassen entfernt die Redaktionsfunktion Inhalte erst nach Ablauf der Mindestfrist. Die Frist beginnt jeweils mit dem Ablauf des Kalenderjahres. Fristen lassen sich in der Oberfläche verlängern; harte Fristen lassen sich nicht verkürzen. Die Vorschläge für Verträge, Stammdaten und Systemdaten brauchen eine steuerliche und datenschutzrechtliche Bestätigung. Der Löschlauf arbeitet so:
+Als „vorzeitig löschbar“ sind nur `INTERESSENT` und `STAMM` gekennzeichnet, damit Löschanträge erfüllbar sind; Tabellen mit Stammdaten, die steuerlichen Bezug haben, tragen deshalb die Klasse `BELEG` und nicht `STAMM`; in allen anderen Klassen entfernt die Redaktionsfunktion Inhalte erst nach Ablauf der Mindestfrist. Die Frist beginnt jeweils mit dem Ablauf des Kalenderjahres. Fristen lassen sich in der Oberfläche verlängern; harte Fristen lassen sich nicht verkürzen. Die Klassen und ihre Kennzeichen werden nach der Entscheidung des Auftraggebers vom 22.12.2026 ohne vorherige Bestätigung durch eine Steuer- oder Datenschutzberatung gebaut; eine solche Bestätigung ist keine Voraussetzung mehr. Die Fristen ohne harte Frist (`SYSTEM`, `VERTRAG`, `STAMM`, `INTERESSENT`, `ZUGRIFF`) sind Vorschläge, in der Oberfläche einstellbar und dort als „nicht datenschutzrechtlich bestätigt“ gekennzeichnet; der Betreiber bestätigt sie bei der Einrichtung in der Checkliste der Betreiberpflichten. Die steuerlichen Fristen für Bücher (10 Jahre), Belege (8 Jahre) und Geschäftsbriefe (6 Jahre) bleiben wie recherchiert. Fachlich geprüft sind die Vorschläge damit nicht; die Klasse einer Tabelle lässt sich später per Migration ändern. Der Löschlauf arbeitet so:
 
 1. Monatlich entsteht ein Löschvorschlag nach Regeln: Frist abgelaufen, kein Sperrvermerk, keine offenen Posten.
 2. Ein Administrator bestätigt den Vorschlag mit erneuter Anmeldung. Automatisches Löschen ohne Bestätigung gibt es nicht.
@@ -307,7 +307,7 @@ Vor Baubeginn stehen neun Vorab-Tests an Wegwerfprojekten. Ihre Einordnung steht
 
 ## Ehrliche Grenzen und Produktaussage
 
-In `Features.md`, Dokumentation und Oberfläche wird für die Vorgaben „Änderungshistorie aller Änderungen je Nutzer“ und „Revisionssichere Speicherung“ zugesagt: „manipulationserkennende, nur anfügbare Historie; unterstützt GoBD-konformen Betrieb“. Nicht zugesagt wird „GoBD-zertifiziert“, „unveränderbar“ oder „fälschungssicher“. Eine amtliche GoBD-Zertifizierung gibt es nicht, und Testate Dritter binden die Finanzverwaltung nicht [18]. Die Datenbank ist keine Vertrauensgrenze gegenüber dem Betreiber. Der Schutz wirkt gegen Programmfehler, eingeschleuste SQL-Befehle und einen übernommenen Anwendungscontainer, nicht gegen Root oder Superuser.
+In `Features.md`, Dokumentation und Oberfläche wird für die Vorgaben „Änderungshistorie aller Änderungen je Nutzer“ und „Revisionssichere Speicherung“ zugesagt: „manipulationserkennende, nur anfügbare Historie; unterstützt GoBD-konformen Betrieb“. Nicht zugesagt wird „GoBD-zertifiziert“, „unveränderbar“ oder „fälschungssicher“. Der Auftraggeber hat dieser Zusage am 22.12.2026 zugestimmt (Entscheidung 2 in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md)), einschließlich der Protokollierung von Lesezugriffen nur nach Kategorie. Eine amtliche GoBD-Zertifizierung gibt es nicht, und Testate Dritter binden die Finanzverwaltung nicht [18]. Die Datenbank ist keine Vertrauensgrenze gegenüber dem Betreiber. Der Schutz wirkt gegen Programmfehler, eingeschleuste SQL-Befehle und einen übernommenen Anwendungscontainer, nicht gegen Root oder Superuser.
 
 1. Superuser und Root können Trigger abschalten und die Kette neu versiegeln. Erkennung gibt es nur über ausgelagerte Prüfpunkte; das Fenster ist der Abstand zwischen zwei Auslagerungen. Ändern sie bei abgeschaltetem Trigger nur eine Fachzeile, bleibt die Kette gültig; das erkennt erst der Abgleich von Tabelleninhalt und Journal in der Vollprüfung.
 2. Die Datenbank kann den handelnden Nutzer nicht selbst feststellen. Ein übernommener Anwendungsprozess kann einen falschen Akteur setzen, aber keine Einträge ändern oder löschen, außer über einen protokollierten Löschlauf in den vorzeitig löschbaren Klassen. Datenbankrolle, Anwendungsname und Sitzungs-Hash erlauben einen Abgleich mit dem Zugriffsprotokoll.
@@ -322,9 +322,10 @@ Die Zusage hängt an Pflichten des Betreibers, die [04 Betrieb, Backup und Wiede
 - Mindestens monatlich vom zweiten Gerät prüfen, das Ergebnis eintragen und ältere Prüfpunkte dort aufbewahren.
 - Das Einrichtungsprotokoll mit den öffentlichen Signaturschlüsseln getrennt vom Server aufbewahren und die Signaturschlüssel sichern. Ohne sie lassen sich neue Prüfpunkte nicht an die alten anschließen.
 - Root- und Superuser-Zugang auf wenige Personen beschränken, Datenträger verschlüsseln, Updates einspielen und die Uhr des Servers synchron halten.
-- Die Verfahrensdokumentation ausfüllen, die Fristen der Klassen mit Steuer- und Datenschutzberatung bestätigen, Löschvorschläge monatlich prüfen, Buchungen zeitnah festschreiben und Perioden abschließen.
+- Die Verfahrensdokumentation ausfüllen, die Fristen der Klassen bei der Einrichtung in der Checkliste der Betreiberpflichten selbst bestätigen, Löschvorschläge monatlich prüfen, Buchungen zeitnah festschreiben und Perioden abschließen. Die Fristen ohne harte Frist sind Vorschläge ohne datenschutzrechtliche Bestätigung; ob der Betreiber dafür eigene Beratung hinzuzieht, entscheidet er selbst.
 - Nach Wiederherstellung oder Datenbank-Upgrade die automatische Vollprüfung abwarten und bei Fehlern nicht weiterarbeiten.
 - Beschäftigte über die Protokollierung informieren und die Historie nur zweckgebunden einsehen.
+- Selbst bewerten, was datenschutzrechtlich offen ist: ob eine verbleibende Prüfsumme ohne Salz als Löschung gilt, ob Prüfsummen außerhalb des Servers als personenbezogen gelten und ob die Historie je Nutzer eine Beschäftigtenkontrolle ist. Das Projekt hat dazu keine Beratung eingeholt.
 
 ## Risiken und offene Fragen
 
@@ -336,20 +337,21 @@ Die Zusage hängt an Pflichten des Betreibers, die [04 Betrieb, Backup und Wiede
 | Der Betreiber richtet kein externes Ziel ein oder prüft nie vom zweiten Gerät. Dann ist die Kette gegen Root wertlos. | Dauerwarnung, wöchentliche Prüfpunkt-Mail als niedrigste Hürde, Warnung nach 35 Tagen, klarer Hinweis bei der Einrichtung. |
 | Die Signaturschlüssel liegen auf demselben Server wie die Daten. | Nur in `worker` eingehängt. Der Schutz entsteht durch ausgelagerte Prüfpunkte, nicht durch den Schlüssel. |
 | Journal und Ketten wachsen dauerhaft. | Nur geänderte Spalten, Lesezugriffe nur nach Kategorie, Größenanzeige in der Adminfläche. Das Kürzen der Zugriffskette bis zu einem signierten Prüfpunkt bleibt eine spätere Option. |
-| Die Historie je Nutzer ermöglicht Verhaltens- und Leistungskontrolle von Beschäftigten. | Getrennte Rechte, protokollierte Einsicht, Zweckbindung in der Verfahrensdokumentation. Der Hinweis auf Mitbestimmung bei Betriebsrat ist unbelegt. |
+| Die Historie je Nutzer ermöglicht Verhaltens- und Leistungskontrolle von Beschäftigten. | Getrennte Rechte, protokollierte Einsicht, Zweckbindung in der Verfahrensdokumentation. Der Hinweis auf Mitbestimmung bei Betriebsrat ist unbelegt. Ob die Historie datenschutzrechtlich als Beschäftigtenkontrolle zu werten ist, bleibt ohne Datenschutzberatung offen und steht als Hinweis bei den Pflichten des Betreibers. |
+| Die Fristen ohne harte Frist sind nicht datenschutzrechtlich bestätigt, und ungeklärt ist, ob eine verbleibende Prüfsumme ohne Salz als Löschung gilt und ob Prüfsummen außerhalb des Servers als personenbezogen gelten. Nach der Entscheidung des Auftraggebers vom 22.12.2026 wird dazu vorerst keine Beratung beauftragt. | Die Fristen sind einstellbare, in der Oberfläche gekennzeichnete Vorschläge, die der Betreiber in der Checkliste der Betreiberpflichten bestätigt. Gelöscht wird nur nach Bestätigung durch einen Administrator. Die Klasse einer Tabelle lässt sich per Migration ändern. Die offenen Rechtsfragen stehen als Hinweis bei den Pflichten des Betreibers; erledigt sind sie damit nicht. |
 | Ein Schlüsselwechsel der Feldverschlüsselung macht alte Journalwerte unlesbar. | Alte Schlüssel bleiben bis zum Ende der längsten Aufbewahrungsfrist hinterlegt. Die Schlüsselkennung steht im Chiffretext. |
 
-Der Auftraggeber muss vor Baubeginn entscheiden:
+Dieser Planteil richtet neun Fragen an den Auftraggeber. Die Fragen 1 und 9 sind am 22.12.2026 entschieden (Entscheidung 2 in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md)). Die Fragen 2 bis 8 sind offen; sie gehören dort zu den Entscheidungen 10 (Frage 6), 14 (Fragen 2, 7 und 8), 15 (Fragen 3 und 4) und 16 (Frage 5), und dort steht auch, vor welchem Meilenstein sie fällig sind:
 
-1. Reicht die Protokollierung von Lesezugriffen nach Kategorie, oder soll jeder Lesezugriff erfasst werden?
+1. Reicht die Protokollierung von Lesezugriffen nach Kategorie, oder soll jeder Lesezugriff erfasst werden? Entschieden am 22.12.2026: Lesezugriffe werden nur nach Kategorie protokolliert.
 2. Wie lange bleiben Zugriffsprotokoll (Vorschlag: 12 Monate) und die Angabe „wer hat wann was geändert“ erhalten, nachdem die Inhalte gelöscht sind?
-3. Gibt es beim typischen Betreiber ein zweites Gerät, und soll die wöchentliche Prüfpunkt-Mail an eine dritte Stelle, etwa die Steuerberatung, der Standardweg sein?
+3. Gibt es beim typischen Betreiber ein zweites Gerät, und soll die wöchentliche Prüfpunkt-Mail an eine dritte Stelle, etwa die Steuerberatung des Betreibers, der Standardweg sein?
 4. Sind qualifizierte Zeitstempel gewünscht, oder genügt die Option für später?
 5. Ist „mit dem Buchen sofort festgeschrieben, Korrektur nur per Storno, davor freie Vorerfassung“ für private Vermieter annehmbar, und darf eine abgeschlossene Periode mit Begründung wieder geöffnet werden?
 6. Wer darf die Historie sehen, und dürfen Sachbearbeiter den Verlauf ihrer eigenen Datensätze mit Inhalten sehen?
 7. Soll der Löschlauf eine zweite Person zur Freigabe verlangen, was bei Einzelnutzern nicht möglich ist?
 8. Sollen Eingriffe über die Kommandozeile möglich sein (protokolliert, mit Grund) oder ganz gesperrt werden?
-9. Ist „Erkennung statt Verhinderung gegenüber Root, und nur mit ausgelagerten Prüfpunkten“ als Erfüllung von „revisionssicher“ angenommen, und ist der Mehraufwand für den Kern akzeptiert?
+9. Ist „Erkennung statt Verhinderung gegenüber Root, und nur mit ausgelagerten Prüfpunkten“ als Erfüllung von „revisionssicher“ angenommen, und ist der Mehraufwand für den Kern akzeptiert? Entschieden am 22.12.2026: Der Auftraggeber hat der Produktaussage mit ihren benannten Grenzen zugestimmt. Zum Mehraufwand für den Kern sagt die Entscheidung nichts Gesondertes; die Schätzung steht unter „Das Wichtigste“.
 
 ## Grenzen und nicht Geprüftes
 
@@ -360,8 +362,8 @@ Der Auftraggeber muss vor Baubeginn entscheiden:
 - Nicht geprüft sind die Freigabe von Django für PostgreSQL 19, die Debian-Basis und OpenSSL-Version des Images `python:3.14-slim` sowie die aktuelle Version von `django-tasks-db` (0.12.0 oder 0.13.0) und der Name seines Worker-Befehls.
 - Die Vorab-Tests sind für Django 6.1 formuliert. Weil Version 1.0 auf Django 6.2 LTS erscheint, müssen die Pflichttests dort erneut bestehen.
 - Der Wortlaut der GoBD-Randziffern und des PostgreSQL-Abschnitts zu `SECURITY DEFINER` wurde nur über Sekundärquellen erfasst.
-- Rechtlich offen und nur mit fachlicher Beratung zu klären: ob eine Prüfsumme ohne Salz als Löschung gilt, welche Fristen für Verträge, Stammdaten und Nutzeraktivität gelten, ob die GoBD für private Vermieter greifen, Fragen der Mitbestimmung sowie Auswahl und Preise von Zeitstempeldiensten.
-- Wo eine in der Oberfläche verlängerte Frist gespeichert wird, ist noch festzulegen, weil die Klassentabelle nur per Migration geändert wird.
+- Rechtlich offen und nur mit fachlicher Beratung zu klären: ob eine Prüfsumme ohne Salz als Löschung gilt, welche Fristen für Verträge, Stammdaten und Nutzeraktivität gelten, ob die GoBD für private Vermieter greifen, ob die Historie je Nutzer eine Beschäftigtenkontrolle ist, Fragen der Mitbestimmung sowie Auswahl und Preise von Zeitstempeldiensten. Nach der Entscheidung des Auftraggebers vom 22.12.2026 wird vorerst keine Kanzlei, Steuerberatung oder Datenschutzberatung beauftragt; diese Punkte bleiben deshalb ungeprüft und stehen als Risiko und als Hinweis an den Betreiber im Plan, nicht als erledigt.
+- Wo eine in der Oberfläche eingestellte Frist gespeichert wird und bis zu welcher Untergrenze sich eine Frist ohne harte Frist verkürzen lässt, ist noch festzulegen, weil die Klassentabelle nur per Migration geändert wird und die Redaktionsfunktion die Mindestfrist der Klasse selbst prüft. Eine Einstellung, die die Laufzeitrolle schreiben kann, darf diese Prüfung nicht absenken; sonst könnte ein übernommener Anwendungsprozess Inhalte vorzeitig entfernen.
 - Nur als Schnittstelle berührt sind Backup-Transport, Schlüsselpaket, Feldverschlüsselung, Sitzungen und das Fachmodell der Buchhaltung; sie stehen in den Dokumenten 03, 04 und 05.
 
 ## Quellen

@@ -5,12 +5,13 @@ Teil des Umsetzungsplans, Übersicht in [Plan.md](../Plan.md). Stand: 22.12.2026
 ## Das Wichtigste
 
 - Ausgeliefert wird in Version 1.0 nur über Docker Compose: drei Dauerdienste (`db`, `web`, `worker`), bei Bedarf `caddy` als vierter, dazu die Einmal-Läufe `db-pflege` und `migrate`. Die Zugangsdaten von Superuser und Eigentümerrolle liegen nie in `web` oder `worker`.
-- Das unterstützte Minimum sind 2 GB RAM auf einem 64-Bit-System. Alle Speicher- und Plattenwerte in diesem Dokument sind Schätzungen, gemessen wird erst in einem Vorab-Test. Minimum und Compose-Festlegung stehen unter dem Vorbehalt der Zustimmung des Auftraggebers.
+- Das unterstützte Minimum sind 2 GB RAM auf einem 64-Bit-System. Alle Speicher- und Plattenwerte in diesem Dokument sind Schätzungen, gemessen wird erst in einem Vorab-Test. Minimum und Compose-Festlegung sind am 22.12.2026 vom Auftraggeber zugestimmt, ebenso die Terminal-Befehle für Installation, Update und Wiederherstellung und 4 GB als Empfehlung; verbindlich wird das Minimum erst nach der Messung.
 - PostgreSQL 18 ist festgeschrieben, PostgreSQL 19 wird mitgetestet. Der Wechsel der Hauptversion ist ein fester Befehl (`hv pg-upgrade`) und nutzt denselben Weg wie die Wiederherstellung.
 - Ein Backup besteht aus einem Datenbankabzug, der Dokumentenablage und einem signierten Inhaltsverzeichnis. Das Programm restic sichert es verschlüsselt an zwei unabhängige Ziele. Als manipulationsfest belegt ist nur ein `rest-server` im Nur-Anfügen-Betrieb auf einem zweiten Gerät.
 - Ein automatischer Wiederherstellungstest läuft monatlich. Die Wiederherstellung auf einem leeren Gerät ist ein Befehl (`hv restore`) und braucht nur das Schlüsselpaket und ein Backup-Ziel.
 - Das Schlüsselpaket entsteht auf der Kommandozeile mit dem Programm age. Geht es oder seine Passphrase verloren, sind die Backups unlesbar; die Software kann das nicht ausgleichen.
-- Ein Teil der Sicherheit liegt beim Betreiber: externes Backup-Ziel, ausgelagertes Schlüsselpaket, Updates und eine jährliche Wiederherstellungsübung. Die Pflichten aus diesem Teil stehen als Liste in Abschnitt 13. Die vollständige Liste über alle Planteile steht in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md); die Checkliste des Einrichtungsassistenten verwendet die vollständige Liste.
+- Die App wird quelloffen unter einer Copyleft-Lizenz veröffentlicht, vorgesehen ist die AGPL-3.0 (am 22.12.2026 entschieden). Jedes vom Projekt veröffentlichte Image ist einem Commit zugeordnet und enthält die Übersicht der Drittlizenzen mit den Lizenztexten; zu jedem Release gibt es ein Quelltextarchiv. Wo Quelltext und Images liegen, ist noch offen.
+- Ein Teil der Sicherheit liegt beim Betreiber: externes Backup-Ziel, ausgelagertes Schlüsselpaket, Updates und eine jährliche Wiederherstellungsübung. Weil vorerst keine Fachleute beauftragt werden, bestätigt der Betreiber außerdem die Aufbewahrungsfristen selbst und lässt Vertragsvorlagen und Kontenplan in eigener Verantwortung prüfen; wer den Code ändert, bietet den Quelltext seiner Fassung an. Die Pflichten aus diesem Teil stehen als Liste in Abschnitt 13. Die vollständige Liste über alle Planteile steht in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md); die Checkliste des Einrichtungsassistenten verwendet die vollständige Liste.
 
 ## 1. Zielbild der Auslieferung
 
@@ -32,6 +33,8 @@ Der Pepper ist der geheime Zusatzwert der Passwortspeicherung, Feldschlüssel ve
 Es gibt zwei Netze: ein internes ohne Internetzugang (`db`, `web`, `worker`, Einmal-Läufe) und ein äußeres (`caddy`; `worker` zusätzlich für Mailversand und Backup-Ziel). Benannte Volumes, also von Docker verwaltete Datenbereiche, halten Datenbankdaten, Dokumente, die Zwischenablage des Backups und die Caddy-Daten. Verzeichnisse des Wirtsystems werden nur für `./secrets`, `./export` und den lokalen Backup-Datenträger eingehängt. Alle Container laufen ohne root-Rechte, mit schreibgeschütztem Root-Dateisystem, ohne Sonderrechte des Linux-Kerns, mit `no-new-privileges`, einem Speicherlimit je Dienst und Log-Rotation (5 Dateien zu je 10 MB). Unterstützt wird nur Linux auf x86-64 und ARM64 mit 64-Bit-System.
 
 Ein einziges App-Image dient `web`, `worker` und den Einmal-Läufen. Basis ist Python 3.14 (slim) auf Debian trixie für amd64 und arm64; Python 3.15 läuft nur in der automatischen Prüfung, die bei jeder Änderung am Quelltext alle Tests ausführt. Das Image enthält die Abhängigkeiten aus einer uv-Lockdatei mit Hashes, Pango für die PDF-Erzeugung mit WeasyPrint, die PostgreSQL-Clients 18 und 19 aus dem PGDG-Repository sowie restic 0.19.1 [18] und age ab 1.3 [24] als geprüfte Binärdateien. Beide Client-Versionen sind nötig, weil `pg_dump` zur Hauptversion des Servers passen muss und beim Hauptversionswechsel der neue Client den alten Server sichert. Alle Images werden mit Tag und Digest (Prüfsumme des Image-Inhalts) festgeschrieben.
+
+Die App wird quelloffen unter einer Copyleft-Lizenz veröffentlicht; vorgesehen ist die AGPL-3.0 (Entscheidung 3 in 07, am 22.12.2026 entschieden). Für die Auslieferung folgt daraus: Beim Bau gleicht eine Lizenzprüfung alle Pakete aus der Lockdatei mit einer Positivliste ab und bricht bei einer unbekannten Lizenz ab. Jedes vom Projekt veröffentlichte Image ist über Tag und Image-Label genau einem Commit zugeordnet und enthält eine beim Bau erzeugte Übersicht der Drittlizenzen mit allen Lizenztexten. Zu jedem Release gibt es ein Quelltextarchiv. Die Pakete und Bibliotheken unter LGPL, hier `psycopg` und Pango, werden unverändert bezogen und weder in das eigene Repository kopiert noch verändert; die Images von PostgreSQL und Caddy kommen unverändert aus den offiziellen Quellen. Die Lizenz von `django-tasks-db` ist unbelegt und wird geprüft, bevor die Version festgeschrieben wird. Dass die geplanten Abhängigkeiten mit der AGPL-3.0 vereinbar sind, ist Recherchestand und nicht rechtlich geprüft; die Lizenzen der einzelnen Pakete führt [05 Fachbausteine und Dateiformate](05-fachbausteine-und-dateiformate.md).
 
 | Baustein | Festlegung | Begründung |
 |---|---|---|
@@ -70,7 +73,7 @@ Spitzen kommen hinzu: eine Anmeldung rund 64 MB (Argon2id), ein PDF-Lauf 100 bis
 | Datenträger | 32 GB SSD | 64 GB SSD und ein zweiter Datenträger für das lokale Backup |
 | Profil | Sparprofil, Auslagerungsspeicher (Swap oder zram) aktiv | Standardprofil |
 
-Geräte mit 1 GB RAM sind nicht unterstützt: Docker-Daemon und Betriebssystem lassen dort im Leerlauf geschätzt 300 bis 500 MB frei, und eine einzige Spitze führt zum Auslagern oder zum Abbruch. Ein Betrieb auf SD-Karte ist ausgeschlossen. Als empfohlene Geräte gelten ein Raspberry Pi 4 oder 5 mit 4 GB und SSD, ein Mini-PC oder ein Netzwerkspeicher mit mindestens 4 GB. Die Mindestwerte werden erst nach der Messung veröffentlicht und stehen unter dem Vorbehalt der Zustimmung des Auftraggebers.
+Geräte mit 1 GB RAM sind nicht unterstützt: Docker-Daemon und Betriebssystem lassen dort im Leerlauf geschätzt 300 bis 500 MB frei, und eine einzige Spitze führt zum Auslagern oder zum Abbruch. Ein Betrieb auf SD-Karte ist ausgeschlossen. Als empfohlene Geräte gelten ein Raspberry Pi 4 oder 5 mit 4 GB und SSD, ein Mini-PC oder ein Netzwerkspeicher mit mindestens 4 GB. Minimum und Empfehlung sind am 22.12.2026 vom Auftraggeber zugestimmt; verbindlich werden die Mindestwerte erst nach der Messung, und erst dann werden sie veröffentlicht.
 
 „Ressourcenschonend“ heißt bei Django mit PostgreSQL: kein Redis, kein Celery, kein Suchdienst, kein Node und keine dauerhaft laufende Java-Laufzeit; drei bis vier kleine Dienste; Prozessorlast im Leerlauf nahe null; Spitzen werden nacheinander abgearbeitet und sind je Dienst begrenzt. Es heißt nicht, dass die App so sparsam ist wie eine einzelne Go-Binärdatei mit SQLite: Django mit PostgreSQL liegt grob beim Fünf- bis Zehnfachen (Schätzung). Das lässt sich nicht wegoptimieren, nur begrenzen und offen benennen. Die Maßnahmen dafür:
 
@@ -143,7 +146,7 @@ Die Einrichtung hat zwei Teile: den Befehl `hv init` auf der Kommandozeile und e
 5. Der Betreiber bestätigt das Schlüsselpaket, indem er den Prüfcode vom Notfallblatt eintippt; der Assistent nennt die Folgen eines Verlusts im Klartext.
 6. Der Betreiber richtet die Backup-Ziele ein. Die Zugangsdaten gibt er auf der Kommandozeile über das Skript `hv` ein, weil nur `worker` sie lesen darf; der Assistent prüft die Verbindung und löst sofort ein Erstbackup und eine kleine Probe-Wiederherstellung aus. Weil das Schlüsselpaket aus Schritt 1 den Zugang noch nicht enthält, folgt `hv keys export` mit neuer Bestätigung des Prüfcodes. „Später“ ist möglich, erzeugt aber eine Dauerwarnung.
 7. Der Betreiber trägt den Mailversand für Warnmails ein und löst eine Testmail aus.
-8. Der Betreiber hakt die Liste der Betreiberpflichten ab; das Datum wird gespeichert.
+8. Der Betreiber hakt die Liste der Betreiberpflichten ab; das Datum wird gespeichert. Seit den Entscheidungen vom 22.12.2026 gehören drei Punkte dazu: Er bestätigt die Aufbewahrungsfristen, er bestätigt, dass Vertragsvorlagen und Kontenplan ungeprüft sind und er sie in eigener Verantwortung prüfen lässt, und er nimmt zur Kenntnis, dass er bei eigenen Änderungen am Code den Quelltext anbieten muss (Abschnitt 13).
 
 Geheimnisse liegen als einzelne Dateien in `./secrets` und werden über Compose-Secrets nur in die Dienste eingehängt, die sie brauchen (Tabelle in Abschnitt 1). In der `.env` und in Umgebungsvariablen stehen keine Geheimnisse, weil diese in `docker inspect` und in Prozesslisten sichtbar wären. Eine Passphrase beim Start wurde verworfen, weil sie unbeaufsichtigte Neustarts verhindert. Unsicher ist das Rechteverhalten: Compose bildet Datei-Secrets als eingehängte Datei ab, es gelten die Rechte der Datei auf dem Wirtsystem, und die Optionen `uid`, `gid` und `mode` wirken dort vermutlich nicht [23]. Das Skript `hv` muss deshalb Besitzer und Rechte passend zur Nutzerkennung im Container setzen; ein Vorab-Test klärt das.
 
@@ -155,7 +158,7 @@ Geheimnisse liegen als einzelne Dateien in `./secrets` und werden über Compose-
 | Warnungen | Solange Paket oder Notfallblatt noch auf dem Server liegen, und nach jedem Schlüsselwechsel, bis ein neues Paket bestätigt ist. Die Adminfläche zeigt den Fingerabdruck zum Vergleich mit dem Notfallblatt. |
 | Abgrenzung | Die Schlüssel stehen bewusst nicht im restic-Bestand. |
 
-Für eine Erzeugung im Browser müsste der Web-Prozess alle Schlüssel lesen können; das widerspräche der Verteilung der Geheimnisse. age mit Passphrase ist ein symmetrisches Verfahren und lässt sich überall ohne die App entschlüsseln [24]. Weil die Schlüssel außerhalb des Backups liegen, legt ein erbeutetes Backup samt restic-Passwort weder feldverschlüsselte Werte noch den Pepper offen. Der Pepper gehört zur Passwortspeicherung mit Argon2id (64 MiB, 3 Durchläufe, Parallelität 1, 256 Bit Ausgabe, Salt je Passwort); die Zustimmung des Auftraggebers zu dieser Umsetzung steht noch aus.
+Für eine Erzeugung im Browser müsste der Web-Prozess alle Schlüssel lesen können; das widerspräche der Verteilung der Geheimnisse. age mit Passphrase ist ein symmetrisches Verfahren und lässt sich überall ohne die App entschlüsseln [24]. Weil die Schlüssel außerhalb des Backups liegen, legt ein erbeutetes Backup samt restic-Passwort weder feldverschlüsselte Werte noch den Pepper offen. Der Pepper gehört zur Passwortspeicherung mit Argon2id (64 MiB, 3 Durchläufe, Parallelität 1, 256 Bit Ausgabe, Salt je Passwort); diese Umsetzung ist am 22.12.2026 vom Auftraggeber zugestimmt.
 
 ## 5. TLS-Varianten
 
@@ -204,7 +207,7 @@ Für Ziel B wird ein zweites kleines Bündel „Backup-Gegenstelle“ geliefert:
 | A | `worker` | 14 Tage | 3 Monate | 13 Monate |
 | B | Wartungslauf auf dem Backup-Gerät, nie der gesicherte Server | 35 Tage | 6 Monate | 13 Monate |
 
-Aufgeräumt wird nur mit zeitbasierten Regeln (`--keep-within` und die Varianten je Tag, Woche und Monat), nie mit Zählregeln: Bei Zählregeln kann ein Angreifer mit Anfüge-Zugriff echte Stände durch neue verdrängen [19]. Sicherungen vor Migrationen bleiben auf Ziel A 90 Tage. Die Obergrenze von 13 Monaten folgt aus dem Datenschutz: Gelöschte Daten müssen auch aus Backups verschwinden. Die gesetzliche Aufbewahrung erfüllt das Archiv in der App, nicht das Backup. Der Wartungslauf prüft wöchentlich einen Teil der Daten und schickt eine Alarm-Mail, wenn die neueste Sicherung älter als 48 Stunden ist; das ist das einzige Signal, das auch bei ausgefallenem Hauptserver ankommt.
+Aufgeräumt wird nur mit zeitbasierten Regeln (`--keep-within` und die Varianten je Tag, Woche und Monat), nie mit Zählregeln: Bei Zählregeln kann ein Angreifer mit Anfüge-Zugriff echte Stände durch neue verdrängen [19]. Sicherungen vor Migrationen bleiben auf Ziel A 90 Tage. Die Obergrenze von 13 Monaten folgt aus dem Datenschutz: Gelöschte Daten müssen auch aus Backups verschwinden. Ob 13 Monate zu den Löschpflichten passen, ist nicht datenschutzrechtlich bestätigt, weil vorerst keine Datenschutzberatung beauftragt wird (Entscheidung vom 22.12.2026); das bleibt ein Risiko und ein Hinweis an den Betreiber (Abschnitt 13). Die gesetzliche Aufbewahrung erfüllt das Archiv in der App, nicht das Backup. Der Wartungslauf prüft wöchentlich einen Teil der Daten und schickt eine Alarm-Mail, wenn die neueste Sicherung älter als 48 Stunden ist; das ist das einzige Signal, das auch bei ausgefallenem Hauptserver ankommt.
 
 ## 8. Warnschwellen
 
@@ -259,7 +262,7 @@ Ein Backup enthält Daten, die in der App inzwischen gelöscht wurden. Deshalb e
 
 ## 11. Updates und Rückweg
 
-Jedes Release schreibt eine getestete Kombination aus App, PostgreSQL-Wartungsversion und Caddy fest; der Betreiber ändert nur `HV_VERSION`. Weil die Digests von PostgreSQL und Caddy, die Konfigurationsvorlagen und das Skript `hv` im Bündel und nicht in der `.env` stehen, holt `hv update` als ersten Schritt das Bündel der neuen Version, prüft dessen Prüfsumme und ersetzt diese Dateien. Verteilweg und Prüfung des Bündels sind noch festzulegen (Entscheidung 3 in 07). Automatische Updates gibt es nicht, die Update-Prüfung im Netz ist in der Voreinstellung aus; auf Sicherheitsupdates weisen die Warnung zur App-Version und eine Mailingliste hin. Der Befehl `hv update` läuft so:
+Jedes Release schreibt eine getestete Kombination aus App, PostgreSQL-Wartungsversion und Caddy fest; der Betreiber ändert nur `HV_VERSION`. Weil die Digests von PostgreSQL und Caddy, die Konfigurationsvorlagen und das Skript `hv` im Bündel und nicht in der `.env` stehen, holt `hv update` als ersten Schritt das Bündel der neuen Version, prüft dessen Prüfsumme und ersetzt diese Dateien. Verteilweg und Prüfung des Bündels sind noch festzulegen: Seit dem 22.12.2026 steht fest, dass die App quelloffen veröffentlicht wird (Entscheidung 3 in 07); wo Quelltext und Images liegen, ist als Rest dieser Entscheidung offen. Automatische Updates gibt es nicht, die Update-Prüfung im Netz ist in der Voreinstellung aus; auf Sicherheitsupdates weisen die Warnung zur App-Version und eine Mailingliste hin. Der Befehl `hv update` läuft so:
 
 1. Bündel der neuen Version holen und prüfen, neue Images laden.
 2. `web` und `worker` stoppen.
@@ -274,7 +277,7 @@ Jedes Release nennt die älteste Version, von der direkt aktualisiert werden dar
 2. Die seit dem Update entstandenen Einträge der Änderungshistorie als Datei exportieren.
 3. Datenbank aus der Sicherung vor der Migration neu aufbauen (Event-Trigger erst nach `pg_restore`, wie bei `hv restore`), das Segmentverzeichnis auf den Stand dieser Sicherung zurücksetzen (später geschriebene Segmente kommen zum Export aus Schritt 2), alte Version setzen, das Ereignis „Wiederherstellung“ samt Prüfpunkt schreiben (Dokument 02) und starten.
 
-Rückwärtsmigrationen und ein Start-Skript, das beim Containerstart selbst sichert und migriert, wurden verworfen. Alle Releases bleiben dauerhaft abrufbar, weil alte Sicherungen die passende App-Version brauchen. Die automatische Prüfung spielt Neuinstallation, Update, Rückweg, Wiederherstellung auf leerer Maschine und Hauptversionswechsel auf amd64 und arm64 durch, damit dieser selten benutzte Code nicht unbemerkt bricht.
+Rückwärtsmigrationen und ein Start-Skript, das beim Containerstart selbst sichert und migriert, wurden verworfen. Alle Releases bleiben dauerhaft abrufbar, weil alte Sicherungen die passende App-Version brauchen; das gilt auch für das Quelltextarchiv, das zu jedem Release gehört (Abschnitt 1). Die automatische Prüfung spielt Neuinstallation, Update, Rückweg, Wiederherstellung auf leerer Maschine und Hauptversionswechsel auf amd64 und arm64 durch, damit dieser selten benutzte Code nicht unbemerkt bricht.
 
 | Komponente | Festlegung |
 |---|---|
@@ -300,6 +303,8 @@ Die Selbstprüfung hat zwei Stufen. Beim Start bricht sie ab, wenn eine dieser B
 
 Die Diagnoseseite ist nur für Administratoren nach erneuter Anmeldung erreichbar. Sie zeigt Versionen, Profil, Speicher je Dienst, Datenbankgröße, Verbindungen, den Zeitplan mit letztem und nächstem Lauf, Backup-Läufe, Warnungen und TLS-Angaben und bietet ein Diagnosepaket ohne Personenbezug zum Herunterladen. Auf der Kommandozeile gibt es dafür `hv doctor`; Notbefehle (zweiten Faktor zurücksetzen, Backup jetzt, Kette prüfen) werden bei jedem Aufruf protokolliert. Ohne Anmeldung gibt es nur zwei Adressen ohne Details und ohne Versionsangaben: „Prozess lebt“ und „Datenbank erreichbar und Migrationen vollständig“. Docker prüft `db` über `pg_isready`, `web` über die zweite Adresse im 60-Sekunden-Takt und `worker` über das Alter einer Lebenszeichen-Datei. Einen Metrik-Endpunkt gibt es in Version 1.0 nicht.
 
+Wegen der Lizenz kommen zwei Stellen hinzu, die nicht zur Diagnose gehören: Jede Seite, auch die Anmeldeseite, trägt in der Fußzeile den nicht abschaltbaren Link „Quelltext“, und eine Seite „Über diese Installation“ zeigt Version, Commit, Lizenz, den Hinweis auf fehlende Gewährleistung und die Drittlizenzen. Das Ziel des Links ist einstellbar und zeigt in der Voreinstellung auf das offizielle Repository mit dem Versions-Tag. Die Version ist damit über diesen Link auch ohne Anmeldung erkennbar; die beiden Zustandsadressen bleiben ohne Versionsangabe. Ob die Seite „Über diese Installation“ ohne Anmeldung erreichbar ist, ist noch festzulegen.
+
 ## 13. Betreiberpflichten
 
 - Datenträger verschlüsseln (LUKS oder die Verschlüsselung des Netzwerkspeichers), einschließlich Docker-Volumes und lokalem Backup-Datenträger.
@@ -316,6 +321,11 @@ Die Diagnoseseite ist nur für Administratoren nach erneuter Anmeldung erreichba
 - Keine Handeingriffe in die Datenbank; Reparaturen nur über die protokollierten `hv`-Befehle.
 - Die Verfahrensdokumentation aus der mitgelieferten Vorlage ausfüllen und aktuell halten, einschließlich Datensicherungskonzept.
 - Datenschutz-Unterlagen führen: Verzeichnis der Verarbeitungstätigkeiten, Löschanträge zusätzlich außerhalb des Systems, Vorgehen bei Datenpannen; bei gemietetem Server einen Auftragsverarbeitungsvertrag mit dem Anbieter schließen.
+- Die Aufbewahrungsfristen selbst bestätigen. Weil vorerst keine Datenschutzberatung beauftragt wird (Entscheidung vom 22.12.2026), sind die Fristen ohne harte Frist Vorschläge, in der Oberfläche einstellbar und als „nicht datenschutzrechtlich bestätigt“ gekennzeichnet; die steuerlichen Fristen (Bücher 10 Jahre, Belege 8 Jahre, Geschäftsbriefe 6 Jahre) bleiben wie recherchiert. Ungeprüft bleibt, ob 13 Monate Backup-Aufbewahrung zu den Löschpflichten passen, ob ein verbleibender Hashwert ohne Salz als Löschung gilt, ob die Historie je Nutzer eine Beschäftigtenkontrolle ist und ob aktive Sitzungen die volle IP-Adresse speichern dürfen; diese Fragen bewertet der Betreiber selbst.
+- Vertragsvorlagen und Kontenplan in eigener Verantwortung prüfen lassen. Die mitgelieferten Mustertexte sind nicht anwaltlich geprüft, und der Vermieter ist als Verwender für den Text verantwortlich. Der mitgelieferte Kontenplan-Vorschlag ist nicht steuerlich geprüft; die App prüft nur die technische Stimmigkeit, nicht die steuerliche Richtigkeit. Der Hinweis zu den Mustertexten steht auch in den Hinweisen zur Installation.
+- Bei eigenen Änderungen am Code den Quelltext der eigenen Fassung anbieten und dafür das Ziel des Links „Quelltext“ anpassen (siehe den folgenden Absatz).
+
+Zur Lizenz, als Recherchestand und nicht als Rechtsauskunft: Wer die App unverändert betreibt, muss wegen der Lizenz nichts weiter tun. Wer den Code ändert und Nutzer oder Mieter über das Netz auf seine Fassung zugreifen lässt, muss ihnen den Quelltext dieser Fassung anbieten; das verlangt Abschnitt 13 der vorgesehenen Lizenz AGPL-3.0 [25][26]. Anpassungen des Betreibers an Vorlagen, Kontenplan und Einstellungen liegen als Daten in der Datenbank und sind keine Änderung am Code.
 
 ## 14. Vorab-Tests und offene Entscheidungen
 
@@ -332,13 +342,18 @@ Acht Vorab-Tests gehören zu diesem Teil und laufen vor Baubeginn. Einordnung un
 | Personenbezug in Logs | Welche Einstellungen halten Personendaten aus allen Logs? | Die Logs enthalten keinen Testwert. Ein automatischer Test dafür läuft bei jeder Änderung. |
 | Update, Rückweg, Netzwerkspeicher | Übersteht das Update einen Fehler mitten in der Migration, und läuft das Bündel auf Synology und QNAP? | Der Rückweg stellt den Stand vor dem Update vollständig her. Eine Liste unterstützter Geräte mit Mindestversionen liegt vor. |
 
+Am 22.12.2026 hat der Auftraggeber zu diesem Teil entschieden (Entscheidungen 3 und 7 in 07):
+
+- 2 GB RAM auf einem 64-Bit-System sind das unterstützte Minimum, 4 GB die Empfehlung, und Docker Compose ist der einzige Auslieferungsweg in Version 1.0. Verbindlich wird das Minimum erst nach der Ressourcenmessung.
+- Installation, Update und Wiederherstellung dürfen einen Befehl im Terminal verlangen.
+- Die Software wird quelloffen unter einer Copyleft-Lizenz veröffentlicht; vorgesehen ist die AGPL-3.0.
+
 Der Auftraggeber muss zu diesem Teil noch entscheiden:
 
-- Sind 2 GB RAM als Minimum und 4 GB als Empfehlung in Ordnung, und bleibt es bei Docker Compose als einzigem Auslieferungsweg?
-- Dürfen Installation, Update und Wiederherstellung einen Befehl im Terminal verlangen?
 - Ist ein zweites Gerät mit `rest-server` Pflicht, oder genügen Wechselplatten, und muss das Ziel außer Haus stehen?
 - Sind 13 Monate Aufbewahrung der Backups und die tägliche Sicherung als Voreinstellung einverstanden? Ist im Heimnetz ohne Domain die einmalige Installation des Wurzelzertifikats auf jedem Gerät zumutbar, und welche Netzwerkspeicher müssen sicher laufen?
-- Sind Warnmails über einen eigenen Mailzugang und eine abschaltbare Update-Prüfung im Netz gewünscht, und wird die Software öffentlich oder geschlossen verteilt?
+- Sind Warnmails über einen eigenen Mailzugang und eine abschaltbare Update-Prüfung im Netz gewünscht?
+- Wo liegen Quelltext und Images? Das ist ein Rest der Lizenzentscheidung, und davon hängen Verteilweg und Prüfung des Bündels ab (Abschnitt 11). Die übrigen Reste (Variante der AGPL, wer als Hersteller auftritt, Regel für Beiträge Dritter) führt 07.
 
 ## Grenzen und nicht Geprüftes
 
@@ -346,7 +361,8 @@ Der Auftraggeber muss zu diesem Teil noch entscheiden:
 - Nicht festgestellt sind die genauen Tag-Namen und die Verfügbarkeit der Images (`postgres` 18.7 und 19.0, Python 3.14 slim auf trixie), die PGDG-Pakete für Client 18 und 19 auf trixie und die neueste Version der Reihe Caddy 2.11.x (gefunden wurde 2.11.8 vom 04.11.2026 [17]). Offen ist auch, ob es nach restic 0.19.1 und `rest-server` 0.14.0 neuere Versionen gibt, welche Version von `django-tasks-db` aktuell ist (auf PyPI gefunden: 0.12.0, möglicherweise schon 0.13.0) und welche Versionen von psycopg und `psycopg_pool` gelten.
 - Unbelegt und im Vorab-Test zu zeigen: dass `pg_dump` den exportierten Snapshot wie geplant nutzt, dass die Rollenliste ohne Passwörter ohne Superuser-Rechte entsteht, dass der Locale-Anbieter `C.UTF-8` genügt und dass PostgreSQL-Logs bei Djangos Voreinstellung Klartextwerte enthielten.
 - Unbelegt sind der Wortlaut der restic-Dokumentation zu Zählregeln im Nur-Anfügen-Betrieb (nur ein Suchauszug lag vor), das Verhalten von Compose-Secrets bei Containern ohne root-Rechte und die Docker-Versionen auf Synology und QNAP.
-- Nicht untersucht wurden gemietete Nur-Anfügen-Ziele bei Speicheranbietern. Die rechtliche Bewertung der Backup-Aufbewahrung gegenüber Löschpflichten braucht Datenschutzberatung.
+- Nicht untersucht wurden gemietete Nur-Anfügen-Ziele bei Speicheranbietern. Die rechtliche Bewertung der Backup-Aufbewahrung gegenüber Löschpflichten bräuchte Datenschutzberatung; sie wird nach der Entscheidung vom 22.12.2026 vorerst nicht beauftragt. Ob 13 Monate zu den Löschpflichten passen, bleibt deshalb ungeprüft und steht als Hinweis in den Betreiberpflichten (Abschnitt 13).
+- Die Aussagen zur Lizenz sind Recherchestand aus Suchtreffern und keine Rechtsauskunft; der Wortlaut der AGPL-3.0 wurde nicht gelesen. Nicht gerichtlich geklärt ist, was als Änderung des Programms im Sinn von Abschnitt 13 der AGPL-3.0 zählt. Offen ist außerdem, wie der Quelltext der GPL- und LGPL-Teile aus der Basis des App-Image (Debian, Pango) bereitgestellt wird: Nach einem Praxisleitfaden übernimmt die Lizenzpflichten für alles im Image, wer es weitergibt [27], und nach der Recherche genügen dafür Lizenztexte allein nicht. Unbelegt ist auch die Lizenz von `django-tasks-db`.
 - Welcher Lauf bei Wiederherstellung, Hauptversionswechsel und Sicherung vor der Migration welchen Teilschritt ausführt (`db-pflege`, `migrate` oder ein einmaliger Aufruf mit den Geheimnissen des `worker`), ist noch im Detail festzulegen.
 
 ## Quellen
@@ -375,6 +391,9 @@ Der Auftraggeber muss zu diesem Teil noch entscheiden:
 22. [pgBackRest: Neuigkeiten (2.60.1)][22]
 23. [moby-Issue 40046: Compose-Secrets als Bind-Mount][23]
 24. [age 1.3.0][24]
+25. [GNU Affero General Public License, Version 3][25]
+26. [opensource.com: Quelltext-Angebot nach Abschnitt 13 der AGPLv3][26]
+27. [FOSSA: Lizenzpflichten bei der Weitergabe von Container-Images][27]
 
 [1]: https://hub.docker.com/_/postgres/?tab=description
 [2]: https://postgresql.org/about/news/postgresql-19-released-3449
@@ -400,3 +419,6 @@ Der Auftraggeber muss zu diesem Teil noch entscheiden:
 [22]: https://pgbackrest.org/news.html
 [23]: https://www.github.com/moby/moby/issues/40046
 [24]: https://pkg.go.dev/filippo.io/age@v1.3.0
+[25]: https://gnu.org/l/agpl
+[26]: https://opensource.com/article/17/1/providing-corresponding-source-agplv3-license
+[27]: https://fossa.com/blog/containers-open-source-license-compliance/

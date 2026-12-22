@@ -5,12 +5,13 @@ Teil des Umsetzungsplans, Übersicht in [Plan.md](../Plan.md). Stand: 22.12.2026
 ## Das Wichtigste
 
 - Stufe 1 kommt mit fünf Fachpaketen aus: `lxml` 6.2.1, `mt-940` 5.1.3, `WeasyPrint` 70.0, `holidays` 0.111 und `django-import-export` 4.4.8, dazu die beiden kleinen Hilfspakete `python-stdnum` 2.2 und `pypdf` 7.4.2. Es gibt kein Java und keine zweite Laufzeitumgebung.
-- Im Eigenbau entstehen in Stufe 1 der Leser für camt-Kontoauszüge, der Zahlungsabgleich, die logikfreien Platzhalter-Vorlagen, das Regelwerk mit Gültigkeitszeiträumen, die Verteil- und Rundungsfunktion, die Fristenfunktion, die Anlage-V-Auswertung und die Übernahme der Messdienst-Abrechnung.
+- Im Eigenbau entstehen in Stufe 1 der Leser für camt-Kontoauszüge, der Zahlungsabgleich, die logikfreien, vom Betreiber bearbeitbaren Vorlagen mit Platzhaltern wie `[Mieter]`, die selbst geschriebenen Mustertexte für Verträge, das Regelwerk mit Gültigkeitszeiträumen, die Verteil- und Rundungsfunktion, die Fristenfunktion, die Anlage-V-Auswertung, der Import des Kontenplans und die Übernahme der Messdienst-Abrechnung.
+- Der Auftraggeber hat am 22.12.2026 entschieden: Die App liefert vollständige, selbst geschriebene Mustertexte mit, deutlich als ungeprüft gekennzeichnet. Der Nutzer kann mit seinem Steuerberater seinen eigenen Kontenplan und sein eigenes Buchungsschema verwenden. Vorerst wird keine Kanzlei und keine Steuerberatung beauftragt. Die App wird quelloffen unter einer Copyleft-Lizenz veröffentlicht; vorgesehen ist die AGPL-3.0.
 - Die Bank ist in Stufe 1 nur über Dateien angebunden. E-Rechnungen werden in Stufe 1 nur unverändert archiviert; das Auslesen mit `factur-x` 7.10 ist das erste Paket von Stufe 2.
 - Stufe 2 bringt außerdem `sepaxml` 2.7.0 für SEPA-Dateien, `fints` 5.0.1 für den direkten Bankzugang, einen eigenen DATEV-Schreiber und einen optionalen Java-Helfer.
 - Zwei frühere Unsicherheiten sind am Paketinhalt geklärt: `fints` 5.0.1 und `hbci4j-core` 4.1.19 enthalten die Empfängerüberprüfung. Tests gegen echte Banken fehlen für beide. In `sepaxml` 2.7.0 steckt ein Fehler bei der Auftraggeber-Adresse, den der Plan umgeht.
-- Die größten offenen Punkte sind fachlich: Es gibt keine frei weiterverteilbare, belastbare Quelle für Vertragstexte, die Weitergabe einer Produkt-ID der Deutschen Kreditwirtschaft mit quelloffener Software ist unbelegt, und echte Testdateien von Banken, Messdiensten und DATEV fehlen.
-- Alle Angaben stammen aus Paketmetadaten, Paketinhalten und Dokumentation. Es wurde nichts installiert, ausgeführt oder gemessen; Speicher- und Zeitangaben sind Schätzungen.
+- Die größten offenen Punkte sind fachlich: Die Mustertexte für Verträge sind nicht anwaltlich geprüft, und der Kontenplan-Vorschlag, das Buchungsschema und die Zuordnung zur Anlage V sind nicht steuerlich geprüft. Die Weitergabe einer Produkt-ID der Deutschen Kreditwirtschaft mit quelloffener Software ist unbelegt. Echte Testdateien von Banken, Messdiensten und DATEV fehlen, weil es noch keinen Pilotnutzer gibt; Bankformate gelten deshalb nur als gegen Beispieldateien geprüft.
+- Die Angaben zu den Paketen stammen aus Paketmetadaten, Paketinhalten und Dokumentation. Es wurde nichts installiert, ausgeführt oder gemessen; Speicher- und Zeitangaben sind Schätzungen. Die Aussagen zu Vertragstexten, Kontenplan und Lizenz sind Recherchestand vom 22.12.2026 aus Websuche mit Gegenprüfung; nichts davon ist am Gesetzestext oder an Volltexten von Urteilen geprüft.
 
 ## Anforderungen und Lösungen im Überblick
 
@@ -20,7 +21,7 @@ Die Stufen sind die Ausbaustufen aus `Features.md`: Stufe 1 enthält die Kernfun
 |---|---|---|
 | Kontoauszug als camt.053 und camt.052 lesen | Eigenbau auf `lxml` 6.2.1 | 1 |
 | Kontoauszug als MT940 lesen | `mt-940` 5.1.3 | 1 |
-| Kontoauszug als CSV lesen | Eigenbau mit Importprofilen | 1, nur wenn die Testdateien es verlangen |
+| Kontoauszug als CSV lesen | Eigenbau mit Importprofilen | 1, nur wenn die Beispieldateien es verlangen |
 | Zahlungsabgleich | Eigenbau, regelbasiert | 1 |
 | IBAN und Gläubiger-Identifikationsnummer prüfen | `python-stdnum` 2.2 | 1 |
 | Mandats- und Zahlungsauftragsmodell | Eigenbau, nur Datenmodell | 2 |
@@ -33,12 +34,13 @@ Die Stufen sind die Ausbaustufen aus `Features.md`: Stufe 1 enthält die Kernfun
 | PDF erzeugen | `WeasyPrint` 70.0 | 1 |
 | Sammeldruck | `pypdf` 7.4.2 | 1 |
 | Archivformat | PDF/A-2u; PDF/A-3 nur für ausgehende E-Rechnungen | 1; PDF/A-3 in 2 |
-| Vorlagen mit Platzhaltern | Eigenbau, logikfrei | 1 |
-| Vertragstexte | Auftrag an eine Fachkanzlei; bis dahin Auslieferung ohne Klauseltexte | 1, offen |
+| Vorlagen mit Platzhaltern | Eigenbau, logikfrei; Platzhalter in eckigen Klammern wie `[Mieter]`; vom Betreiber als eigene Kopie bearbeitbar | 1 |
+| Vertragstexte | selbst geschriebene Mustertexte mit dem Kennzeichen „ungeprüfter Mustertext“; vorerst kein Auftrag an eine Kanzlei | 1; anwaltliche Prüfung offen |
 | DATEV-Buchungsstapel | Eigenbau mit dem Modul `csv` | 2; Journalfelder ab 1 |
+| Kontenplan je Buchungskreis | eigener, kleiner Kontenplan-Vorschlag statt SKR 03 oder SKR 04; Import und Export als CSV im Eigenbau | 1; DATEV-Format „Kontenbeschriftungen“ in 2 |
 | CSV-Import und -Export flacher Stammdaten | `django-import-export` 4.4.8 | 1 |
 | Fachimporte und vollständiger Export | Eigenbau: Stufenimport und Exportkommando | 1 |
-| Anlage-V-Auswertung | Eigenbau als Auswertung | 1 |
+| Anlage-V-Auswertung | Eigenbau als Auswertung; Zuordnung an Forderungs- und Kostenart, als Vorschlag mitgeliefert und vom Nutzer änderbar | 1 |
 | Geld, Rundung, Verteilung | Eigenbau mit `decimal.Decimal` und `NUMERIC` | 1 |
 | Stichtage, Fristen, Feiertage | Eigenbau; Feiertage aus `holidays` 0.111 | 1 |
 | Verbraucherpreisindex | mitgelieferte Zeitreihe und manuelle Pflege | 1 |
@@ -47,7 +49,7 @@ Die Stufen sind die Ausbaustufen aus `Features.md`: Stufe 1 enthält die Kernfun
 
 ## Kontoauszug-Import
 
-Ein Kontoauszug kommt in Stufe 1 ausschließlich als Datei in die App, die der Betreiber im Online-Banking exportiert. camt ist das XML-Format für Kontoinformationen nach ISO 20022 (camt.053 ist der Tagesauszug, camt.052 der untertägige Umsatzbericht); MT940 ist das ältere Textformat aus dem SWIFT-Umfeld. Gebaut wird in dieser Reihenfolge: zuerst camt, dann MT940, CSV-Profile nur, wenn die gesammelten Testdateien der ersten Anwender es verlangen.
+Ein Kontoauszug kommt in Stufe 1 ausschließlich als Datei in die App, die der Betreiber im Online-Banking exportiert. camt ist das XML-Format für Kontoinformationen nach ISO 20022 (camt.053 ist der Tagesauszug, camt.052 der untertägige Umsatzbericht); MT940 ist das ältere Textformat aus dem SWIFT-Umfeld. Gebaut wird in dieser Reihenfolge: zuerst camt, dann MT940, CSV-Profile nur, wenn die gesammelten Beispieldateien es verlangen.
 
 | Format | Lösung | Einordnung |
 |---|---|---|
@@ -63,9 +65,11 @@ Alle Leser schreiben in dasselbe formatneutrale Auszugsmodell aus Auszug, Salden
 4. Rücklastschriften werden am Rückgabegrund und am Geschäftsvorfallcode erkannt.
 5. Die Originaldatei geht unverändert ins Archiv, damit nach einer Parserkorrektur ein Neuimport möglich bleibt.
 
-Begründung: Die Formatspezifikation der Deutschen Kreditwirtschaft (Anlage 3 des DFÜ-Abkommens) gilt seit 05.10.2025 in Version 3.9 [1]. Banken liefern camt in Version 08, Version 02 bleibt als Export verbreitet [2]. Gebraucht werden rund 30 Felder; das ist klein und mit echten Dateien testbar, während die vorhandenen Python-Bibliotheken klein oder unfertig sind. Die Feldunterschiede zwischen Version 02 und 08 (zum Beispiel die Partei-Ebene `Pty` und der Status als Code) sind eigenes Wissen und nicht belegt. Eine frühere Aufwandsschätzung von 200 bis 300 Zeilen ist wegen camt.052, ZIP-Dateien und möglicher CSV-Profile zu niedrig.
+Begründung: Die Formatspezifikation der Deutschen Kreditwirtschaft (Anlage 3 des DFÜ-Abkommens) gilt seit 05.10.2025 in Version 3.9 [1]. Banken liefern camt in Version 08, Version 02 bleibt als Export verbreitet [2]. Gebraucht werden rund 30 Felder; das ist klein und an Dateien testbar, während die vorhandenen Python-Bibliotheken klein oder unfertig sind. Die Feldunterschiede zwischen Version 02 und 08 (zum Beispiel die Partei-Ebene `Pty` und der Status als Code) sind eigenes Wissen und nicht belegt. Eine frühere Aufwandsschätzung von 200 bis 300 Zeilen ist wegen camt.052, ZIP-Dateien und möglicher CSV-Profile zu niedrig.
 
 MT940 läuft je Bank unterschiedlich aus: Die Commerzbank nennt November 2025 bis November 2027 [5], die apoBank hält es bis auf Weiteres vor. Privatvermieter erhalten aus dem Online-Banking häufig nur CSV oder MT940; ob Portale für Privatkunden camt anbieten, ist nicht belegt. Deshalb entscheidet der Vorab-Test „Kontoauszug-Korpus“ über die CSV-Profile. `mt-940` ist ohnehin eine Abhängigkeit von `fints`.
+
+Einen Pilotnutzer gibt es noch nicht. Echte Kontoauszüge eines Betreibers stehen deshalb nicht zur Verfügung; der Korpus besteht aus öffentlich verfügbaren Beispieldateien und selbst erzeugten Testdateien. Die Bankformate gelten damit nur als gegen Beispieldateien geprüft, nicht gegen die Abweichungen einzelner Banken. Das steht als Notiz an der Funktion in `Features.md` und als Risiko in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md). Sobald ein Pilotnutzer benannt ist, wird der Test mit echten, anonymisierten Auszügen wiederholt.
 
 | Verworfen | Grund |
 |---|---|
@@ -102,7 +106,7 @@ Für die Dateien wird `sepaxml` 2.7.0 (MIT, 02.09.2025) [6] in den Formatstände
 |---|---|
 | `clean=False` setzen und Zeichen selbst bereinigen | `sepaxml` schreibt Namen sonst mit `text-unidecode` um. Das stört die Empfängerüberprüfung, die den Namen vergleicht. |
 | Innerhalb des Europäischen Wirtschaftsraums keine Postadresse senden, sonst nur strukturiert (Straße, Hausnummer, Postleitzahl, Ort, Land) | Die Regel umgeht den Adressfehler in 2.7.0. Völlig unstrukturierte Adressen nehmen Banken seit November 2026 nicht mehr an [7]. |
-| Zusätzliche Prüfung gegen die Schemata `pain.001.001.09_GBIC_5` und `pain.008.001.08_GBIC_5` in der automatischen Prüfung | Dem Paket liegen nur die allgemeinen ISO-Schemata bei, nicht die Varianten der Deutschen Kreditwirtschaft. |
+| Zusätzliche Prüfung gegen die Schemata `pain.001.001.09_GBIC_5` und `pain.008.001.08_GBIC_5` in der automatischen Prüfung | Dem Paket liegen nur die allgemeinen ISO-Schemata bei, nicht die Varianten der Deutschen Kreditwirtschaft. Deren Schemadateien kommen nicht ins Repository, bis die Weitergabe geklärt ist; die Prüfung liest sie aus einem Verzeichnis außerhalb des Repositorys. |
 | Beträge als ganze Cent übergeben | An der Schnittstelle entstehen keine Gleitkommawerte. |
 | Ausführungstag nur an Bankarbeitstagen | Bankarbeitstage führt die Fristenfunktion getrennt von Werktagen. |
 
@@ -127,13 +131,13 @@ Die Empfängerüberprüfung (Verification of Payee, kurz VoP) ist der Abgleich v
 
 Jedes FinTS-Produkt muss seit 14.09.2019 bei der Deutschen Kreditwirtschaft registriert sein; die Produkt-ID wird bei jeder Dialoginitialisierung übermittelt. Geplant ist dieser Ablauf:
 
-1. Das Projekt registriert das Produkt einmal als Hersteller mit dem kostenlosen PDF-Formular (Produktname, Version, Hersteller) und stößt das früh an.
-2. Vor der Auslieferung fragt es schriftlich an, ob die ID in öffentlich einsehbarem Quelltext oder Image stehen darf.
-3. Bis zur Antwort steht die ID nicht im öffentlichen Repository, sondern wird nur beim Bau offizieller Images eingesetzt.
-4. Die ID ist eine Einstellung je Installation, in offiziellen Builds vorbelegt und vom Betreiber überschreibbar.
+1. Das Projekt registriert das Produkt einmal als Hersteller mit dem kostenlosen PDF-Formular (Produktname, Version, Hersteller) und stößt das früh an. Wer als Hersteller auftritt, ist noch offen.
+2. Vor der Auslieferung fragt es schriftlich an, ob die ID in öffentlich einsehbarem Quelltext oder Image stehen darf. Die Anfrage bleibt nötig, auch nachdem die Lizenz entschieden ist.
+3. Die ID steht nicht im öffentlichen Repository. Sie ist eine Einstellung je Installation, die der Betreiber überschreiben kann.
+4. Ob offizielle Images die Einstellung vorbelegt mitbringen, wird erst nach der schriftlichen Antwort festgelegt, weil auch ein veröffentlichtes Image öffentlich einsehbar ist. Die ID wird dann beim Bau offizieller Images eingesetzt und nicht aus dem Repository gelesen.
 5. Rückfall: Jeder Betreiber registriert selbst; eine Anleitung liegt bei.
 
-Die Zuteilung dauert laut Dokumentation von python-fints bis zu zwei Wochen, laut dem Projekt php-fints null bis über acht Wochen. python-fints liefert seit Version 4 auf Wunsch der Deutschen Kreditwirtschaft keine eigene ID mehr mit, weil eine Bibliothek kein Produkt ist [11]. Quelloffene Produkte sind registriert, zum Beispiel KMyMoney. Bedingungen zur Weitergabe der ID wurden nicht gefunden; dieser Teil des Plans ist deshalb unsicher. Verworfen wurden die ungefragte Ablage der ID im öffentlichen Repository, die Verwendung einer fremden Produkt-ID und die reine Betreiber-Registrierung von Anfang an (Hürde für wenig versierte Betreiber).
+Die Zuteilung dauert laut Dokumentation von python-fints bis zu zwei Wochen, laut dem Projekt php-fints null bis über acht Wochen. python-fints liefert seit Version 4 auf Wunsch der Deutschen Kreditwirtschaft keine eigene ID mehr mit, weil eine Bibliothek kein Produkt ist [11]. Quelloffene Produkte sind registriert, zum Beispiel KMyMoney. Bedingungen zur Weitergabe der ID wurden nicht gefunden; dieser Teil des Plans ist deshalb unsicher. Seit der Entscheidung vom 22.12.2026 steht fest, dass die App quelloffen unter einer Copyleft-Lizenz erscheint (vorgesehen ist die AGPL-3.0). Die Frage der Weitergabe stellt sich damit in jedem Fall; nach dem Recherchestand vom 22.12.2026 fehlt dazu eine verbindliche Aussage der Deutschen Kreditwirtschaft. Verworfen wurden die Ablage der ID im öffentlichen Repository, die Verwendung einer fremden Produkt-ID oder der Kennung einer Bibliothek und die reine Betreiber-Registrierung von Anfang an (Hürde für wenig versierte Betreiber).
 
 ## Java-Helfer
 
@@ -146,6 +150,7 @@ Stufe 1 enthält kein Java. Der Kern bekommt zwei schmale Schnittstellen, an die
 | Geheimnisse | nie über Argumente oder Umgebungsvariablen |
 | Speicher | eigenes Speicherlimit |
 | Auslieferung | optionale Variante des Container-Images (eigener Image-Tag) |
+| Lizenz | Der eigene Code des Helfers stünde unter Apache-2.0, und der Helfer bliebe ein getrenntes Programm (Recherchestand vom 22.12.2026, keine Rechtsauskunft). |
 | Inhalt bei Bedarf | KoSIT-Validator 1.6.x, Mustang 2.27.0 (10.12.2026), `hbci4j-core` 4.1.19 (LGPL-2.1) als FinTS-Rückfall, `ebics-java-client` 2.2.1 (LGPL-2.1, 19.10.2026) |
 
 `hbci4j-core` 4.1.19 liegt seit 21.12.2026 auf Maven Central; im Archiv finden sich die Klassen `GVVoP`, `GVVoPAuth`, `GVVoPOptOut`, `GVRVoP` und `VoPParameter` [12]. Die Empfängerüberprüfung ist damit im Code vorhanden, Banktests sind nicht belegt. EBICS wird in Stufe 1 und 2 nicht eingebaut: Professionelle Verwalter nutzen zunächst ihre Banksoftware für den Transport und tauschen Dateien aus. Einen freien EBICS-Client für Python gibt es nicht; `fintech` 8.0.2 ist ohne Lizenz eingeschränkt und wird nicht gebündelt. Dass EBICS für Privatvermieter kaum relevant ist, ist eigenes Wissen. Verworfen wurden eine dauerhaft laufende Java-Laufzeit, ein Zusatz-Container mit Dateiaustausch, EBICS im Eigenbau in Python und `fintech` als feste Abhängigkeit.
@@ -175,7 +180,7 @@ Verworfen wurden ein eigener XPath-Leser für rund 25 Felder (bleibt Rückfall, 
 | Einbindung | nur im Dienst `worker` |
 | Lastbegrenzung | ein Dokument je Empfänger, nacheinander; der Prozess des Dienstes `worker` startet nach einer festen Zahl von Dokumenten neu |
 | Nachladen | eigener URL-Abruf, der nur ein internes Verzeichnis (Logo, Schriften, Druck-CSS) erlaubt und `http`, `https` und `file` sperrt |
-| Gestaltung | mitgelieferte, eingebettete Schriften mit freier Lizenz; Logo nur als geprüftes Rasterbild, kein SVG; kleines eigenes Druck-CSS ohne Framework |
+| Gestaltung | mitgelieferte, eingebettete Schriften nur unter OFL-1.1 oder Apache-2.0, unverändert und mit Lizenzdatei; Logo nur als geprüftes Rasterbild, kein SVG; kleines eigenes Druck-CSS ohne Framework |
 | Sammeldruck | Einzel-PDFs mit `pypdf` 7.4.2 zusammenführen, nur als Arbeitskopie |
 | Archivformat | PDF/A-2u für Verträge, Abrechnungen, Mahnungen und Briefe; PDF/A-3 nur für ausgehende E-Rechnungen |
 | Ablage | jedes PDF einmal erzeugen, mit SHA-256 inhaltsadressiert ablegen, nie neu rendern |
@@ -190,44 +195,84 @@ Verworfen wurden Typst 0.15.1 (sparsamer und kann alle PDF/A-Varianten, aber zwe
 
 ## Vorlagen mit sicheren Platzhaltern
 
-Vorlagen für Verträge, Mahnungen, Abrechnungsanschreiben und Serienbriefe sind ein Eigenbau ohne jede Logik im Text. Nutzertexte werden nie an die Vorlagensprache von Django, an Jinja2 oder an `str.format` übergeben, weil diese Werkzeuge Ausdrücke auswerten und damit Angriffsfläche bieten.
+Vorlagen für Verträge, Mahnungen, Abrechnungsanschreiben und Serienbriefe sind ein Eigenbau ohne jede Logik im Text. Nutzertexte werden nie an die Vorlagensprache von Django, an Jinja2 oder an `str.format` übergeben, weil diese Werkzeuge Ausdrücke auswerten und damit Angriffsfläche bieten. Nach der Entscheidung des Auftraggebers vom 22.12.2026 sind die Vorlagen bearbeitbar, und die Platzhalter stehen in eckigen Klammern wie `[Mieter]`.
 
 | Element | Festlegung |
 |---|---|
 | Vorlage | geordnete Liste von Bausteinen: Überschrift, Text als reiner Text mit Absätzen, optionale Bedingung, optionale Variantengruppe |
-| Platzhalter | Form `{{bereich.feld}}`, nur aus einem festen, versionierten Feldkatalog |
+| Platzhalter | eckige Klammern mit deutschem Namen, nur aus einem festen, versionierten Feldkatalog, zum Beispiel `[Mieter]`, `[Mietbeginn]`, `[Kaltmiete]` oder `[Anschrift der Mietsache]`. Der Feldkatalog ordnet jedem Namen intern ein Feld zu. Die frühere Form mit doppelten geschweiften Klammern und technischem Feldnamen entfällt. |
+| Einfügen | über eine Auswahlliste im Editor oder durch Tippen |
+| Eckige Klammern als gewöhnlicher Text | mit vorangestelltem Rückstrich |
 | Bedingung | Auswahl aus einem festen Schalterkatalog je Baustein, zum Beispiel „Staffelmiete vereinbart“ oder „Stellplatz mitvermietet“ |
 | Wiederholung | Mieterliste, Staffeln, Zähler und Schlüssel über fertige Systemplatzhalter, die vertrauenswürdige Tabellen ausgeben |
 | Layout | mitgeliefert und nicht bearbeitbar: Briefkopf, Ränder, Unterschriftsfelder |
 | Serienbrief | Vorlage mal Empfängermenge, mit einem archivierten PDF je Empfänger |
+| Editor | Der Betreiber kann eine mitgelieferte Vorlage kopieren und ändern, eine leere Vorlage anlegen, eigenen Vertragstext einfügen und nachträglich Platzhalter setzen, Bausteine hinzufügen, entfernen und umsortieren und eine Vorschau mit einem Beispielvertrag ansehen. |
+| Systemvorlagen | Mitgelieferte Vorlagen bleiben schreibgeschützt; „Bearbeiten“ legt eine eigene Kopie an, die sich die Herkunftsversion merkt. |
+| Übernahme eines Mustertexts | mit einem Klick als eigene Vorlage. Dabei bestätigt der Nutzer den Hinweis „ungeprüft“, und die Bestätigung steht in der Änderungshistorie. Eine gesonderte Bestätigung vor jeder Vertragserstellung gibt es nicht. |
+| Verwendung | Verträge entstehen nur aus eigenen, vom Betreiber freigegebenen Vorlagen. Die Vorschau direkt aus einer Systemvorlage trägt den Aufdruck „Entwurf“. |
 
-1. Beim Speichern einer Vorlage werden alle Platzhalter gegen den Feldkatalog geprüft; unbekannte Platzhalter führen zur Ablehnung.
-2. Beim Erzeugen entsteht ein flaches Wörterbuch bereits formatierter Zeichenketten (Datum als TT.MM.JJJJ, Betrag mit Dezimalkomma).
+1. Beim Speichern einer Vorlage werden alle Namen in eckigen Klammern gegen den Feldkatalog geprüft. Ein unbekannter Name führt zur Ablehnung, mit einer Liste der unbekannten Namen und der ähnlichsten gültigen Namen (`difflib`).
+2. Beim Erzeugen entsteht ein flaches Wörterbuch bereits formatierter Zeichenketten (Datum als TT.MM.JJJJ, Betrag mit Dezimalkomma); der Feldkatalog ordnet dabei jedem Platzhalternamen sein Feld zu.
 3. Schalter und Varianten bestimmen, welche Bausteine erscheinen.
-4. Genau ein regulärer Ausdruck ersetzt die Platzhalter durch Nachschlagen im Wörterbuch.
+4. Genau ein regulärer Ausdruck ersetzt die Platzhalter durch Nachschlagen im Wörterbuch; eckige Klammern mit vorangestelltem Rückstrich bleiben gewöhnlicher Text.
 5. Der Text wird HTML-maskiert und als Variable in das Layout eingesetzt.
 6. `WeasyPrint` erzeugt das PDF, das mit seinen Metadaten archiviert wird.
 
-Begründung: Das Verfahren hat die kleinste Angriffsfläche, Platzhalter sind vor dem Erzeugen prüfbar, und Laien können die Texte bedienen. Tests mit Angriffsmustern sichern Platzhalter, Maskierung und den gesperrten URL-Abruf ab. Verworfen wurden eine abgespeckte Instanz der Django-Vorlagensprache, Jinja2 mit Sandbox (keine verlässliche Sicherheitsgrenze), `docxtpl` 0.20.2 (LGPL-2.1-only, Jinja2 in Word-Dateien, braucht LibreOffice für PDF), frei eingegebenes HTML mit Filter und `chevron` (letzte Version 2021). Offen ist, ob reiner Text mit Absätzen genügt oder Hervorhebungen und Aufzählungen gebraucht werden.
+Begründung: Das Verfahren hat die kleinste Angriffsfläche, Platzhalter sind vor dem Erzeugen prüfbar, und Laien können die Texte bedienen. Tests mit Angriffsmustern sichern Platzhalter, Maskierung und den gesperrten URL-Abruf ab. Zustände, Kennzeichnung und Hinweis der Vorlagen stehen im Abschnitt „Herkunft und Kennzeichnung der Vertragstexte“. Verworfen wurden eine abgespeckte Instanz der Django-Vorlagensprache, Jinja2 mit Sandbox (keine verlässliche Sicherheitsgrenze), `docxtpl` 0.20.2 (LGPL-2.1-only, Jinja2 in Word-Dateien, braucht LibreOffice für PDF), frei eingegebenes HTML mit Filter und `chevron` (letzte Version 2021). Offen ist, ob reiner Text mit Absätzen genügt oder Hervorhebungen und Aufzählungen gebraucht werden.
 
-## Herkunft und juristische Freigabe der Vertragstexte
+## Herkunft und Kennzeichnung der Vertragstexte
+
+Der Auftraggeber hat am 22.12.2026 entschieden: Die App liefert vollständige, selbst geschriebene Mustertexte mit, deutlich als ungeprüft gekennzeichnet, und vorerst wird keine Kanzlei beauftragt. Die frühere Planung (Auftrag an eine Fachkanzlei für Mietrecht, bis dahin Auslieferung ohne Klauseltexte) gilt nicht mehr. Ungeprüft bleibt dadurch, ob die einzelnen Texte wirksam und aktuell sind.
 
 | Punkt | Festlegung |
 |---|---|
-| Zustände | Entwurf, Freigegeben, Zurückgezogen; eine Version ist unveränderbar, sobald sie freigegeben oder verwendet wurde |
-| Angaben je Systemvorlage | Vertragsart, Rechtsstand als Datum, Gültig-ab, Prüfvermerk (Kanzlei, Datum, Umfang), Paketversion |
-| Auslieferungssperre | Ohne Prüfvermerk wird keine Systemvorlage mit Klauseltext ausgeliefert; ein Test im Build erzwingt das. |
-| Betreiberkopien | Betreiber bearbeiten nur Kopien. Die Kopie merkt sich die Herkunftsversion und zeigt dauerhaft den Hinweis, dass sie von der geprüften Fassung abweicht. |
+| Zustände | Entwurf, Freigegeben, Zurückgezogen; eine Version ist unveränderbar, sobald sie freigegeben oder verwendet wurde. Die Freigabe erteilt der Betreiber selbst. |
+| Angaben je Systemvorlage | Vertragsart, Rechtsstand als Datum, Gültig-ab, Paketversion, das Kennzeichen „ungeprüfter Mustertext“ und ein leeres Feld Prüfvermerk (wer, wann, Umfang) |
+| Prüfvermerk | Das Feld bleibt, damit eine spätere Prüfung eingetragen werden kann, auch die Prüfung einer Betreiberkopie durch den Anwalt des Betreibers. |
+| Kennzeichnungspflicht | Die frühere Auslieferungssperre (ohne Prüfvermerk keine Systemvorlage mit Klauseltext) entfällt. Ein Test beim Bau des Auslieferungspakets erzwingt, dass jede Systemvorlage ohne Prüfvermerk das Kennzeichen „ungeprüfter Mustertext“ trägt. |
+| Hinweis „ungeprüft“ | Wortlaut (Vorschlag): „Mustertext ohne anwaltliche Prüfung. Keine Rechtsberatung. Der Vermieter ist Verwender des Textes und für dessen Inhalt verantwortlich.“ |
+| Ort des Hinweises | dauerhaft sichtbar und nicht abschaltbar an jeder Systemvorlage, in der Vorlagenliste und an jeder Kopie, solange deren Prüfvermerk leer ist; zusätzlich in der Dokumentation, im Repository beim Vorlagenverzeichnis und in den Hinweisen zur Installation. Im erzeugten Vertragsdokument steht er nicht. |
+| Betreiberkopien | Systemvorlagen bleiben schreibgeschützt; Betreiber bearbeiten nur Kopien. Die Kopie merkt sich die Herkunftsversion und zeigt den Hinweis, solange ihr Prüfvermerk leer ist. |
 | Neue Systemversion | Die Adminfläche zeigt den Textvergleich zur eigenen Kopie (`difflib`); nichts wird automatisch übernommen. |
+| Zurückgezogene Version | Eine zurückgezogene Vorlagenversion wird den Betreibern mitgeteilt: Zustand „Zurückgezogen“, Hinweis in der Adminfläche und Nachricht über die Mailingliste. |
+| Herkunft je Baustein | Das Repository hält Verfasser, Datum und die Erklärung „ohne fremde Vorlage“ fest. |
 | Nachweis je Dokument | Vorlagenversion, gewählte Varianten und Datenschnappschuss |
-| Formhinweise | Prüfliste aus dem Regelwerk, nicht im Vertragstext; zum Beispiel Schriftform bei befristeten Wohnraummietverträgen über ein Jahr und Unterschriften aller Parteien |
+| Formhinweise | Prüfliste aus dem Regelwerk, nicht im Vertragstext; zum Beispiel Schriftform bei einer Bindung über ein Jahr und Unterschriften aller Parteien. Die Liste steht unten. |
+| Nicht mitgelieferte Klauselthemen | leere, abgeschaltete Bausteine statt eigener Klauseln; die Themenliste liegt als Daten im Regelwerk (Thema, ein Satz Begründung, Quelle, Rechtsstand) |
+| Lizenz der Mustertexte | eigenes Verzeichnis mit eigener Lizenz, vorgesehen CC0-1.0; die endgültige Festlegung ist offen |
 | Vertragsarten in Stufe 1 | Wohnraummietvertrag mit den Varianten Staffel und Index, Untermietvertrag, Garagen- und Stellplatzvertrag |
+| Schreiben in Stufe 1 | unverändert: Mahnung, Kündigungsbestätigung, Indexerklärung, Abrechnungsanschreiben |
 
-Für die Texte selbst gibt es keine frei weiterverteilbare, belastbare Quelle. Der Plan sieht deshalb vor, eine Fachkanzlei für Mietrecht mit eigenen Texten für alle drei Vertragsarten zu beauftragen, mit schriftlicher Einräumung des Rechts zur Weiterverbreitung im Produkt (passend zur Produktlizenz) und einer Pflegevereinbarung für Rechtsänderungen. Bis dahin wird die Vertragserstellung technisch fertig, aber ohne Klauseltexte ausgeliefert und in `Features.md` als nicht vollständig fertiggestellt geführt. Betreiber pflegen dann eigene Texte als Bausteine ein oder hängen ein gekauftes Formular als Datei an und erzeugen nur das Vertragsdatenblatt aus den Stammdaten; ein deutlicher Hinweis sagt, dass der Vermieter als Verwender der Texte haftet. Die Produktlizenz muss vor der Beauftragung der Kanzlei feststehen, weil sie den Umfang der Rechteeinräumung bestimmt.
+Herkunft: Für die Texte selbst gibt es keine frei weiterverteilbare, belastbare Quelle. Das Projekt schreibt die Mustertexte deshalb selbst; Verbandsformulare und Verlagsformulare werden weder übernommen noch nachgebaut. Ob und wie KI-Hilfe beim Formulieren zulässig ist, ist offen, weil ein Sprachmodell Formulierungen aus fremden Formularen wiedergeben kann; die Frage gehört zu Entscheidung 20 in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md). Betreiber, die einen eigenen Vertragstext verwenden wollen, fügen ihn als eigene Vorlage ein und setzen nachträglich Platzhalter. Der frühere Behelf, ein gekauftes Formular als Datei anzuhängen und nur das Vertragsdatenblatt aus den Stammdaten zu erzeugen, war für die Auslieferung ohne Klauseltexte gedacht; ob er neben den Mustertexten bestehen bleibt, ist nicht entschieden. Die Bedienhilfe sagt, dass der Vermieter als Verwender für den Text verantwortlich ist.
 
-Begründung: Vertragsformulare können als Sprachwerke urheberrechtlich geschützt sein. Das Oberlandesgericht Brandenburg (6 U 50/09, 16.03.2010) wertete die Verwendung nahezu gleichlautender Formulare als Urheberrechtsverletzung [19]; der Bundesgerichtshof verlangt bei Gebrauchstexten ein deutliches Überragen des Durchschnitts. Formulare des Haus-&-Grund-Verlags tragen laut einem Suchtreffer den Vermerk, dass Nachdruck und Vervielfältigung verboten sind; die genaue Zuordnung des Vermerks ist nicht geprüft. Kostenlose Muster (PDF des Deutschen Mieterbunds, Paket von ista gegen Newsletter-Anmeldung) sind abrufbar, eine Lizenz zur Weiterverbreitung in Software ist nicht erkennbar; das Muster des Mieterbunds ist zudem aus Mietersicht geschrieben. Die am 17.12.2026 beschlossene Mietrechtsreform ist noch nicht in Kraft, die Texte brauchen also bald eine Aktualisierung. Eigenes Wissen ohne Beleg: Gesetzestexte sind gemeinfrei, Formularklauseln unterliegen der Inhaltskontrolle für Allgemeine Geschäftsbedingungen zulasten des Vermieters, und ein Vertragsgenerator ist nach dem Bundesgerichtshof (I ZR 113/20) keine unerlaubte Rechtsdienstleistung.
+Inhalt der Mustertexte: Die Texte bleiben eng am Gesetz. Sie enthalten nur Parteien, Mietsache, Mietbeginn, Miete und Vorauszahlungen, Zahlungsweise, Kaution im gesetzlichen Rahmen, Betriebskosten per Verweis auf die Betriebskostenverordnung mit einem Eingabefeld für einzeln benannte sonstige Betriebskosten, Anlagen und Unterschriften. Die Staffel ist eine Tabelle aus Beträgen und Daten, der Index ein kurzer Verweis auf § 557b BGB.
 
-Verworfen wurden die Übernahme oder der Nachbau von Verbandsformularen, eine Lizenz je Vertragsabschluss beim Verlag (nicht in ein selbst betriebenes Produkt einbettbar, höchstens spätere Betreiber-Option), von KI erzeugte Texte ohne anwaltliche Prüfung, im Netz gefundene Muster, direkt bearbeitbare Systemvorlagen und Vorlagen als Dateien ohne Versionen.
+Nicht mitgelieferte Klauselthemen: Zu Themen, bei denen Gerichte Klauseln häufig für unwirksam erklären, enthält der Mustertext keine eigene Klausel, sondern lässt das Thema weg oder verweist auf die gesetzliche Regelung. Das sind Schönheitsreparaturen, Kleinreparaturen, Tierhaltung, Kündigungsverzicht, Besichtigungsrecht, Vertragsstrafen und Pauschalen, zusätzliche Betriebs- und Verwaltungskosten, Haftungsausschlüsse sowie Aufrechnungs- und Schriftformklauseln. Dafür gibt es leere, abgeschaltete Bausteine mit dem Vermerk, dass ohne eigene Regelung das Gesetz gilt und ein eigener Text fachlich geprüft werden sollte.
+
+Die Prüfliste der Formhinweise enthält nach dem Recherchestand vom 22.12.2026 diese Punkte; sie sind nicht anwaltlich geprüft:
+
+- Staffel- und Indexvereinbarung brauchen Schriftform.
+- Eine Bindung über ein Jahr braucht Schriftform, sonst gilt der Vertrag als unbefristet.
+- Ein eigenständiger Garagen- oder Stellplatzvertrag über ein Jahr braucht Textform.
+- Die Kündigung braucht Schriftform.
+- Die Auskunft zur Mietpreisbremse (§ 556g Abs. 1a BGB) gehört vor den Vertragsschluss und in Textform.
+- Bei Vertragsschluss im Fernabsatz ohne Besichtigung kann ein Widerrufsrecht bestehen.
+- Anlagen werden im Vertrag eindeutig bezeichnet (Anlagenverzeichnis).
+
+Zulässigkeit: Der Bundesgerichtshof hat einen Vertragsgenerator nicht als unerlaubte Rechtsdienstleistung gewertet (Urteil vom 09.09.2021, I ZR 113/20) [26]. Die Grenze wäre berührt, wenn die App einen konkreten Vertrag oder eine Klausel des Nutzers rechtlich bewertet oder „für Ihren Fall“ eine Klausel empfiehlt. Deshalb fragt der Vertragsassistent nur Tatsachen ab; es gibt keine Klauselempfehlung, keine Klauselbewertung und keine KI-Funktion dafür. Das Projekt beurteilt im Fehlerverzeichnis oder Forum keine konkreten Verträge. Geworben wird nicht mit „rechtssicher“, „geprüft“, „aktuell“ oder „Anwaltsqualität“; das Landgericht Köln hat vergleichbare Aussagen als irreführend untersagt [27]. Beide Entscheidungen sind über Berichte belegt und nicht am Volltext geprüft; dass das Urteil des Bundesgerichtshofs auch für Vorlagen mit Platzhaltern gilt, ist eine Schlussfolgerung der Recherche.
+
+Urheberrecht: Vertragsformulare können als Sprachwerke urheberrechtlich geschützt sein; der Bundesgerichtshof verlangt bei Gebrauchstexten ein deutliches Überragen des Durchschnitts. Berichtigung: Eine frühere Fassung dieses Dokuments gab das Urteil des Oberlandesgerichts Brandenburg (6 U 50/09, 16.03.2010) umgekehrt wieder. Das Gericht hat den Schutz für Vertragsformulare nach üblichen Mustern verneint, nicht bejaht [19]. Das Oberlandesgericht Köln (6 U 193/08, 27.02.2009) hat Schutz für Allgemeine Geschäftsbedingungen bejaht, die sich von Standardformulierungen abheben [28]. Ob ein bestimmtes Verbandsformular geschützt ist, bleibt eine Einzelfallfrage; deshalb werden fremde Formulare weder übernommen noch Klausel für Klausel nachgebaut. Formulare des Haus-&-Grund-Verlags tragen laut einem Suchtreffer den Vermerk, dass Nachdruck und Vervielfältigung verboten sind; die genaue Zuordnung des Vermerks ist nicht geprüft. Kostenlose Muster (PDF des Deutschen Mieterbunds, Paket von ista gegen Newsletter-Anmeldung) sind abrufbar, eine Lizenz zur Weiterverbreitung in Software ist nicht erkennbar; das Muster des Mieterbunds ist zudem aus Mietersicht geschrieben. Eigenes Wissen ohne Beleg: Gesetzestexte sind gemeinfrei, und Formularklauseln unterliegen der Inhaltskontrolle für Allgemeine Geschäftsbedingungen zulasten des Vermieters.
+
+Risiko: Ein Mustertext kann unwirksame oder veraltete Klauseln enthalten. Der Hinweis ändert daran nichts, und die Verantwortung liegt beim Vermieter. Der Hinweis beseitigt auch ein zweites Risiko nicht: Wer ein Vertragsmuster herausgibt, kann nach dem Unterlassungsklagengesetz von eingetragenen Verbraucherverbänden auf Unterlassung und Widerruf der Empfehlung unwirksamer Klauseln in Anspruch genommen werden; ein Verschulden ist nicht nötig (Bundesgerichtshof, 20.01.1993, VIII ZR 10/92, gegen den Herausgeber eines Mustermietvertrags) [29]. Ob der Hinweis „ungeprüft“ daran etwas ändert, sagt keine Quelle. Gegenmaßnahmen sind: riskante Klauseln gar nicht mitliefern, eine Kontaktadresse für Rechtshinweise nennen und eine zurückgezogene Vorlagenversion den Betreibern mitteilen.
+
+Rechtsstand: Die am 17.12.2026 beschlossene Mietrechtsreform ist noch nicht verkündet und nicht in Kraft; die Texte brauchen danach eine Aktualisierung. Nach Berichten gilt die Dämpfung der Indexmiete nur in Gebieten, die eine Verordnung bestimmt. Nach der Verkündung braucht die Indexberechnung deshalb voraussichtlich ein Gebietskennzeichen und der Möblierungszuschlag ein eigenes Vertragsfeld. Bis dahin bleibt es bei Parametern und einem Warnhinweis an der Index-Variante. Wer die Texte pflegt, ist offen (Entscheidung 20).
+
+Lizenz und Haftung: Die Mustertexte liegen in einem eigenen Verzeichnis mit eigener Lizenz. Vorgesehen ist CC0-1.0, damit erzeugte Verträge keiner Lizenzauflage unterliegen; dazu kommt die ausdrückliche Erklärung, dass mit der App erzeugte Dokumente nicht unter die AGPL fallen. Die endgültige Festlegung ist offen und gehört zu den offenen Punkten der Lizenzentscheidung (Entscheidung 3 in Dokument 07). Eine Rechteeinräumung durch eine Kanzlei ist nicht mehr nötig, weil das Projekt die Texte selbst schreibt. Anpassungen des Betreibers an Vorlagen liegen als Daten in der Datenbank und sind keine Änderung am Code. Bei kostenloser Überlassung gilt nach verbreiteter Ansicht Schenkungsrecht mit Haftung nur für Vorsatz und grobe Fahrlässigkeit; das und die Ausnahme quelloffener Software von der neuen Produkthaftung hängen an der Unentgeltlichkeit. Vor jeder Geschäftstätigkeit rund um die App (bezahlter Betrieb, Support) ist die Haftungsfrage neu zu stellen. Das ist Recherchestand vom 22.12.2026, keine Rechtsauskunft.
+
+Folgen für `Features.md`: Die drei Vertragsfunktionen und „Vorlagen und Serienbriefe“ hängen nicht mehr an einer Kanzlei. Sie erhalten den Status „fertiggestellt“, wenn M7 mit Mustertexten und Hinweis abgenommen ist; abgespalten wird dann die Zeile „Anwaltlich geprüfte Vertragstexte“ mit dem Status „nicht begonnen“. Neu in Stufe 1 ist die Funktion „Bearbeitbare Vertragsvorlagen mit Platzhaltern und Mustertexten“; sie gehört zu M7. Ungeprüft bleibt auch, was die Kanzlei außerdem durchsehen sollte: die Tabelle der Kündigungsfristen, das Mahnschreiben, der Aufbau der Betriebskostenabrechnung, die Prüfliste der Mindestangaben sowie die Fristen- und Verrechnungsregeln. Diese Regeln stammen weiter nur aus der Recherche. Abgenommen werden sie an von Hand nachgerechneten Referenzfällen mit Quelle aus der Recherche, die ausdrücklich als nicht anwaltlich geprüft benannt sind.
+
+Verworfen wurden die Übernahme oder der Nachbau von Verbandsformularen, eine Lizenz je Vertragsabschluss beim Verlag (nicht in ein selbst betriebenes Produkt einbettbar, höchstens spätere Betreiber-Option), im Netz gefundene Muster, eigene Klauseln zu den oben genannten Klauselthemen, direkt bearbeitbare Systemvorlagen (sie bleiben schreibgeschützt und werden als Kopie bearbeitet) und Vorlagen als Dateien ohne Versionen. Nicht mehr verworfen sind selbst geschriebene Mustertexte ohne anwaltliche Prüfung: Die frühere Ablehnung „von KI erzeugte Texte ohne anwaltliche Prüfung“ ist angepasst, weil der Auftraggeber ungeprüfte, selbst geschriebene Mustertexte am 22.12.2026 ausdrücklich entschieden hat. Offen bleibt daran nur die Frage der KI-Hilfe (Entscheidung 20).
 
 ## DATEV
 
@@ -241,9 +286,12 @@ DATEV ist die in Steuerkanzleien verbreitete Buchhaltungssoftware; der Buchungss
 | Feldprüfung | Feldlängen prüfen und mit Warnung kürzen, nicht abbildbare Zeichen ersetzen |
 | Vor dem Export | Kontenzuordnung eigenes Konto zu DATEV-Konto je Buchungskreis, Meldung nicht zugeordneter Konten, Prüfung Soll gleich Haben, Festschreibekennzeichen |
 | Objektbezug | Das Objekt geht als Kostenstelle mit. |
+| Kontenplan | Das DATEV-Format „Kontenbeschriftungen“ kommt als eigenes Importprofil für den Kontenplan erst mit diesem Export in Stufe 2. |
 | Später | Debitoren- und Kreditorenstammdaten, Belegbilder |
 
-Schon in Stufe 1 führt das Buchungsjournal je Buchung mindestens zwei Zeilen mit Konto und vorzeichenbehaftetem Betrag (nach dem Muster eine Zeile gegen mehrere in Soll- und Habenkonto zerlegbar), Belegnummer, Belegdatum, Buchungstext, ein leeres, reserviertes Feld für den Steuerschlüssel an der Buchungszeile und den Objektbezug, damit der Export später ohne Umbau möglich ist. Eine zertifizierte Bibliothek gibt es nicht, und DATEV prüft beim Hochladen nur den Kopf; deshalb zählt der Probeimport bei einer Steuerkanzlei. Verworfen wurden `pydatev` (nur auf GitHub, Pflegestand unklar), `fintech` (proprietär) und die Online-Schnittstellen von DATEV (Partnervertrag nötig).
+Schon in Stufe 1 führt das Buchungsjournal je Buchung mindestens zwei Zeilen mit Konto und vorzeichenbehaftetem Betrag (nach dem Muster eine Zeile gegen mehrere in Soll- und Habenkonto zerlegbar), Belegnummer, Belegdatum, Buchungstext, ein leeres, reserviertes Feld für den Steuerschlüssel an der Buchungszeile und den Objektbezug, damit der Export später ohne Umbau möglich ist. Eine zertifizierte Bibliothek gibt es nicht, und DATEV prüft beim Hochladen nur den Kopf; deshalb zählt der Probeimport bei einer Steuerkanzlei. Eine Steuerkanzlei ist nach der Entscheidung vom 22.12.2026 vorerst nicht beauftragt; bis zum Probeimport gilt der Export nur als gegen die Formatbeschreibung geprüft. Verworfen wurden `pydatev` (nur auf GitHub, Pflegestand unklar), `fintech` (proprietär) und die Online-Schnittstellen von DATEV (Partnervertrag nötig).
+
+Kontenplan: Der Auftraggeber hat am 22.12.2026 entschieden, dass der Nutzer mit seinem Steuerberater seinen eigenen Kontenplan und sein eigenes Buchungsschema verwenden kann. Der Kontenplan je Buchungskreis ist deshalb frei, und er lässt sich schon in Stufe 1 als CSV importieren und exportieren (siehe Abschnitt „CSV“). Mitgeliefert wird ein selbst geschriebener, kleiner Kontenplan-Vorschlag für die Vermietung mit eigenen Nummern und Bezeichnungen (Größenordnung 30 bis 50 Konten), gekennzeichnet „Vorschlag, nicht steuerlich geprüft“. Die DATEV-Kontenrahmen SKR 03 und SKR 04 und der Kontenrahmen der Wohnungswirtschaft werden nicht mitgeliefert, weil die Rechtslage zur Übernahme nach dem Recherchestand vom 22.12.2026 offen ist; der Vorschlag führt diese Kürzel nicht im Namen. Die frühere offene Frage, ob sich der Kontenplan an SKR 03 oder SKR 04 anlehnt, ist damit beantwortet: nicht anlehnen, sondern den Kontenplan des Steuerberaters importierbar machen. Nummer und Bezeichnung eines Kontos bleiben auch nach der ersten Buchung änderbar, und die Änderung steht in der Änderungshistorie; gesperrt sind nur Löschen, Kontoart und Kontenfunktion. So lässt sich ein Bestand später auf den Kontenplan des Steuerberaters umschlüsseln, ohne Buchungen zu ändern. Der Modus EINFACH nutzt den Vorschlag, ohne Konten zu zeigen; Kontenplan und Zuordnungen sind nur im Modus DOPPELT sichtbar und änderbar. Vor dem ersten Lauf zeigt die App eine Vorschau der Buchungssätze je Geschäftsvorfall mit dem gewählten Kontenplan, druckbar für den Steuerberater; der Nutzer bestätigt das Schema mit Datum und kann „geprüft durch“ eintragen. Die App prüft nur die technische Stimmigkeit (Summe null, Vollständigkeit der Kontenfunktionen, Sperren), nicht die steuerliche Richtigkeit; eine Zusage „steuerlich geprüft“ gibt es nicht. Kontenfunktionen, Kontenfindung und Buchungsmuster beschreibt [01 Architektur und Datenmodell](01-architektur-und-datenmodell.md).
 
 ## CSV
 
@@ -251,6 +299,7 @@ Schon in Stufe 1 führt das Buchungsjournal je Buchung mindestens zwei Zeilen mi
 |---|---|
 | Flache Stammdaten (Kontakte, Objekte, Einheiten, Zähler, Zählerstände) und Listen-Exporte | `django-import-export` 4.4.8 (BSD, 17.12.2026, zieht `tablib` nach) [21], nur in der Adminfläche, mit Probelauf und Vorschau |
 | Fachimporte (Mietverträge mit Konditionen, Kautionen, Eröffnungssalden und offene Posten zum Übernahmestichtag, Altdaten aus anderer Software; keine Buchungshistorie) | eigener Stufenimport nach dem Ablauf unten |
+| Kontenplan je Buchungskreis | Import über den eigenen Stufenimport nach dem Ablauf unten, mit Probelauf wie beim übrigen Import; Export als CSV mit denselben Spalten: Nummer, Bezeichnung, Kontoart, Kontenfunktion. Für den Import genügt eine Datei mit Nummer und Bezeichnung, so liefert es eine Kanzlei typischerweise; Kontoart und Kontenfunktion ergänzt der Nutzer im Zuordnungsschritt. Kontonummern sind Text, führende Nullen bleiben erhalten, die Länge ist je Buchungskreis einstellbar (4 bis 8 Stellen). |
 | Export | UTF-8 mit Byte-Order-Marke, Semikolon, Dezimalkomma wählbar; Formelschutz für Zellen, die mit `=`, `+`, `-` oder `@` beginnen; jeder Export steht im Zugriffsprotokoll |
 | Vollständiger Export (Anbieterwechsel, Art. 20 DSGVO, Übergabepaket) | eigenes Kommando: ZIP mit einer CSV je Tabelle, Dokumenten, Hash-Manifest und Feldbeschreibung |
 
@@ -264,9 +313,11 @@ Begründung: Das Changelog der Reihe 4.4 von `django-import-export` enthält Kor
 
 ## Anlage V
 
-Die Anlage V ist das Formular der Einkommensteuererklärung für Einkünfte aus Vermietung und Verpachtung. Die App erzeugt dafür eine Auswertung je Objekt im Eigenbau, ohne Bibliothek und ohne elektronische Übermittlung. Die Zuordnung von Kostenart oder Konto zu einer Zeilengruppe des Formulars liegt als versionierte Daten je Veranlagungsjahr im Regelwerk. Gerechnet wird nach Zahlungsdatum (Zufluss und Abfluss); die Zehn-Tage-Regel für wiederkehrende Zahlungen um den Jahreswechsel ist ein Parameter. Vereinnahmte Umlagen sind Einnahmen, gezahlte Betriebskosten Werbungskosten, die Kaution ist keine Einnahme. Die Abschreibung wird in Stufe 1 als von Hand gepflegter Jahresbetrag je Objekt geführt; Eigentumsanteile je Eigentümer werden im Modell vorbereitet. Die Ausgabe erfolgt als PDF und CSV für den Steuerberater oder zum Übertragen in ELSTER.
+Die Anlage V ist das Formular der Einkommensteuererklärung für Einkünfte aus Vermietung und Verpachtung. Die App erzeugt dafür eine Auswertung je Objekt im Eigenbau, ohne Bibliothek und ohne elektronische Übermittlung. Die Zuordnung zu einer Zeilengruppe des Formulars hängt an der Forderungs- und Kostenart, nicht am Sachkonto. Sie liegt als versionierte Daten je Veranlagungsjahr im Regelwerk, wird als Vorschlag mitgeliefert und ist vom Nutzer änderbar. Gerechnet wird nach Zahlungsdatum (Zufluss und Abfluss); die Zehn-Tage-Regel für wiederkehrende Zahlungen um den Jahreswechsel ist ein Parameter. Vereinnahmte Umlagen sind Einnahmen, gezahlte Betriebskosten Werbungskosten, die Kaution ist keine Einnahme. Kautionszinsen stehen dem Mieter zu und sind nie Ertrag des Vermieters; sie erhöhen die Kautionsverbindlichkeit. Die Abschreibung wird in Stufe 1 als von Hand gepflegter Jahresbetrag je Objekt geführt; Eigentumsanteile je Eigentümer werden im Modell vorbereitet. Die Ausgabe erfolgt als PDF und CSV für den Steuerberater oder zum Übertragen in ELSTER. Sie ist eine Auswertung zur Vorbereitung der Steuererklärung, keine fertige Anlage V.
 
-Begründung: Das Formular ändert sich jährlich; als Daten gepflegt braucht es dafür kein Programm-Update. Die aktuelle Zeilenstruktur ist nicht geprüft. Verworfen wurden die Anbindung an ELSTER (eigene Bibliothek der Finanzverwaltung mit Lizenz- und Zertifikatsaufwand) und feste Zeilennummern im Code.
+Weil die Auswertung an Zahlung sowie Forderungs- und Kostenart hängt, bleibt sie vom Kontenplan des Nutzers unberührt. Sie ändert sich auch nicht dadurch, ob Vorauszahlungen auf einem Erlöskonto oder bis zur Abrechnung auf einem Verbindlichkeitskonto stehen; das entscheidet der Nutzer über das Zielkonto der Forderungsart in der Kontenfindung.
+
+Begründung: Das Formular ändert sich jährlich; als Daten gepflegt braucht es dafür kein Programm-Update. Die aktuelle Zeilenstruktur ist nicht geprüft. Die mitgelieferte Zuordnung ist nicht steuerlich geprüft, weil nach der Entscheidung vom 22.12.2026 vorerst keine Steuerberatung beauftragt wird. An die Stelle einer Abnahme durch die Steuerberatung treten von Hand nachgerechnete Referenzfälle, die ausdrücklich als „nicht steuerlich geprüft“ benannt sind. Verworfen wurden die Anbindung an ELSTER (eigene Bibliothek der Finanzverwaltung mit Lizenz- und Zertifikatsaufwand) und feste Zeilennummern im Code.
 
 ## Geld und Rundung
 
@@ -335,9 +386,9 @@ Das Regelwerk hält alle Werte, die sich durch Gesetz oder Zeitablauf ändern, a
 
 Daneben stehen Zeitreihen für Verbraucherpreisindex, Basiszinssatz, CO2-Preis und Gradtagszahlen (Maß für den Heizbedarf eines Zeitraums). Der Zugriff läuft nur über eine Funktion mit Schlüssel, Stichtag und Gebiet. Fehlt ein Wert, bricht die Berechnung mit klarer Meldung ab, statt den jüngsten Wert zu nehmen. Welcher Stichtag gilt, legt die jeweilige Berechnung fest; jedes Ergebnis speichert die verwendeten Werte als Schnappschuss. Neue Rechenlogik bleibt Code und wird über einen Parameter mit Inkrafttreten geschaltet.
 
-Ausgeliefert wird auf zwei Wegen. Mit jedem Release kommen geprüfte Datendateien im Repository, je Wert mit Quelle, eingespielt durch einen wiederholbaren Ladebefehl. Zwischen Releases gibt es ein signiertes Regelwerk-Paket (JSON mit Ed25519-Signatur des Projekts), das der Betreiber als Datei hochlädt; eine Online-Prüfung auf neue Pakete erfolgt nur auf Wunsch. Datenpakete werden vor der Veröffentlichung im Vier-Augen-Prinzip geprüft. Betreiberwerte liegen getrennt und werden nie überschrieben. Korrekturen vergangener Werte zeigt die Adminfläche zusammen mit den betroffenen Dokumenten. Die App warnt, wenn der Paketstand älter als sechs Monate ist.
+Ausgeliefert wird auf zwei Wegen. Mit jedem Release kommen geprüfte Datendateien im Repository, je Wert mit Quelle, eingespielt durch einen wiederholbaren Ladebefehl. Zwischen Releases gibt es ein signiertes Regelwerk-Paket (JSON mit Ed25519-Signatur des Projekts), das der Betreiber als Datei hochlädt; eine Online-Prüfung auf neue Pakete erfolgt nur auf Wunsch. Datenpakete werden vor der Veröffentlichung im Vier-Augen-Prinzip geprüft. Das ist ein Abgleich mit der Quelle, keine anwaltliche oder steuerliche Prüfung: Nach der Entscheidung vom 22.12.2026 wird vorerst weder eine Kanzlei noch eine Steuerberatung beauftragt, und die Werte stammen nur aus der Recherche. Betreiberwerte liegen getrennt und werden nie überschrieben. Korrekturen vergangener Werte zeigt die Adminfläche zusammen mit den betroffenen Dokumenten. Die App warnt, wenn der Paketstand älter als sechs Monate ist.
 
-Inhalt in Stufe 1: Basiszinssatz und Aufschläge für den Verzugszins, CO2-Stufenmodell und CO2-Preise, Kündigungsfristen, Abrechnungsfrist, Kautionsgrenze, Jahresfrist der Indexmiete, Verbrauchsanteil der Heizkosten, Aufbewahrungsfristen, Samstagsregeln und die Formularzuordnung der Anlage V. Gebietskulissen wie Mietpreisbremse oder abgesenkte Kappungsgrenze werden in Stufe 1 als Kennzeichen je Objekt von Hand gesetzt.
+Inhalt in Stufe 1: Basiszinssatz und Aufschläge für den Verzugszins, CO2-Stufenmodell und CO2-Preise, Kündigungsfristen, Abrechnungsfrist, Kautionsgrenze, Jahresfrist der Indexmiete, Verbrauchsanteil der Heizkosten, Aufbewahrungsfristen, Samstagsregeln, die Formularzuordnung der Anlage V als änderbarer Vorschlag, die Prüfliste der Formhinweise und die Themenliste der nicht mitgelieferten Klauselthemen. Aufbewahrungsfristen ohne harte Frist sind Vorschläge, in der Oberfläche einstellbar und als „nicht datenschutzrechtlich bestätigt“ gekennzeichnet. Gebietskulissen wie Mietpreisbremse oder abgesenkte Kappungsgrenze werden in Stufe 1 als Kennzeichen je Objekt von Hand gesetzt. Nach der Verkündung der Mietrechtsreform kommt voraussichtlich ein Gebietskennzeichen für die Dämpfung der Indexmiete hinzu.
 
 Begründung: Mehrere Funktionen der Stufe 1 (Indexmiete, CO2-Aufteilung, Kündigungsfristen, Mahnung) hängen an Werten, die sich ändern; 2026 gab es mehrere Rechtsänderungen, und eine Reform ist beschlossen, aber noch nicht in Kraft. Der Abbruch bei fehlendem Wert verhindert stille Fehlberechnungen. Verworfen wurden Konstanten im Code, eine Regel-Engine oder eigene Regelsprache, `django-constance` (keine Gültigkeitszeiträume), ein Pflicht-Onlineupdate und vollständige Gebietslisten aller Gemeinden schon in Stufe 1. Offen ist, wer das Regelwerk dauerhaft pflegt und wer die Pakete signiert.
 
@@ -350,6 +401,8 @@ Begründung: Mehrere Funktionen der Stufe 1 (Indexmiete, CO2-Aufteilung, Kündig
 
 Der elektronische Datenaustausch mit Messdiensten nach dem ARGE-Standard kommt erst in Stufe 2; das Importmodell ist formatneutral, damit er später nur ein weiterer Leser ist. Begründung: Die Übernahme deckt die meisten Fälle mit dem kleinsten Rechen- und Rechtsrisiko. Zum ARGE-Standard ist belegt, dass Verwaltersoftware die Versionen 3.05 bis 3.10 anbietet [25], dass die Version mit dem Messdienst abzustimmen ist und dass ab 3.10 die CO2-Kosten im sogenannten K-Satz stehen. Die Spezifikation selbst war öffentlich nicht auffindbar. Verworfen wurden der ARGE-Import schon in Stufe 1, eine vollständige Heizkostenabrechnung mit Nutzergruppen, Wärmepumpen und Sonderfällen in Stufe 1 und die direkte Anbindung an Schnittstellen der Messdienste.
 
+Echte Messdienst-Abrechnungen eines Betreibers stehen nicht zur Verfügung, weil es noch keinen Pilotnutzer gibt. Die Feldliste der Übernahme entsteht deshalb aus öffentlich verfügbaren Musterabrechnungen und selbst erzeugten Testdateien und gilt nur als gegen diese geprüft. Die Wiederholung mit echten Abrechnungen ist ein offener Punkt.
+
 ## Paketliste und Pflegeregeln
 
 | Paket | Version | Lizenz | Stufe | Zieht nach |
@@ -359,45 +412,60 @@ Der elektronische Datenaustausch mit Messdiensten nach dem ARGE-Standard kommt e
 | `WeasyPrint` | 70.0 | BSD | 1 | `pydyf`, `tinycss2`, `tinyhtml5`, `cssselect2`, `Pyphen`, `Pillow`, `fonttools` |
 | `holidays` | 0.111 | MIT | 1 | keine genannt |
 | `django-import-export` | 4.4.8 | BSD | 1 | `tablib` |
-| `python-stdnum` | 2.2 | nicht einzeln ausgewiesen | 1 | keine genannt |
-| `pypdf` | 7.4.2 | nicht einzeln ausgewiesen | 1 | keine genannt |
+| `python-stdnum` | 2.2 | LGPL-2.1-or-later | 1 | keine genannt |
+| `pypdf` | 7.4.2 | BSD-3-Clause | 1 | keine genannt |
 | `factur-x` | 7.10 | BSD | 2 | `lxml`, `pypdf`, `python-stdnum`, `iso4217`, `requests` |
 | `sepaxml` | 2.7.0 | MIT | 2 | `xmlschema`, `text-unidecode` |
 | `fints` | 5.0.1 | LGPL-3.0-or-later | 2 | `bleach`, `enum-tools`, `requests`, dazu `mt-940` und `sepaxml` |
 
-Nur für Entwicklung und automatische Prüfung kommen `hypothesis`, ein Paket zum Einfrieren der Zeit, veraPDF, Mustang und der KoSIT-Validator hinzu. `python-stdnum` und `pypdf` sind in Stufe 1 direkte Abhängigkeiten, weil `factur-x`, das beide mitbringt, erst in Stufe 2 dazukommt. Laut Recherche sind alle Lizenzen BSD, MIT oder LGPL; LGPL-Pakete werden unverändert importiert. Für `lxml`, `Pillow`, `cffi` und `fonttools` liegen vorkompilierte Installationspakete (Wheels) für Python 3.13 bis 3.15 auf x86-64 und ARM64 vor (manylinux und musllinux); das deckt die Basis Python 3.14 ab. Es gelten diese Pflegeregeln:
+Nur für Entwicklung und automatische Prüfung kommen `hypothesis`, ein Paket zum Einfrieren der Zeit, veraPDF, Mustang und der KoSIT-Validator hinzu. `python-stdnum` und `pypdf` sind in Stufe 1 direkte Abhängigkeiten, weil `factur-x`, das beide mitbringt, erst in Stufe 2 dazukommt. Für `lxml`, `Pillow`, `cffi` und `fonttools` liegen vorkompilierte Installationspakete (Wheels) für Python 3.13 bis 3.15 auf x86-64 und ARM64 vor (manylinux und musllinux); das deckt die Basis Python 3.14 ab.
+
+Lizenz: Der Auftraggeber hat am 22.12.2026 entschieden, die App quelloffen unter einer Copyleft-Lizenz zu veröffentlichen; vorgesehen ist die AGPL-3.0. Offen bleiben die Variante (nur Version 3 oder auch spätere), die Ablage für Quelltext und Images, wer als Hersteller auftritt und die Regel für Beiträge Dritter. Die frühere Aussage, alle Lizenzen der Pakete seien BSD, MIT oder LGPL, stimmt nicht und ist hiermit berichtigt. Nach dem Recherchestand vom 22.12.2026 sind die geplanten Abhängigkeiten mit der AGPL-3.0 vereinbar:
+
+- Unkritisch sind die Pakete unter BSD, MIT und Apache-2.0. Die Lizenzliste des GNU-Projekts führt diese Lizenzen und die LGPL Version 3 als mit der GPL Version 3 vereinbar [30]; dass dasselbe für die AGPL-3.0 gilt, ist eine Schlussfolgerung der Recherche.
+- Unter LGPL stehen `fints` (LGPL-3.0-or-later), `python-stdnum` (LGPL-2.1-or-later) [31], der Datenbanktreiber `psycopg` (LGPL-3.0-only) und die Systembibliothek Pango, die `WeasyPrint` braucht. Sie werden unverändert bezogen und nicht in das eigene Repository kopiert oder verändert.
+- Nachgezogene Pakete mit Mehrfachlizenz (`text-unidecode` über `sepaxml`, `Pyphen` über `WeasyPrint`) und `certifi` (MPL-2.0, über `requests`) stehen in der Übersicht der Drittlizenzen.
+- Die Lizenz von `django-tasks-db`, dem Paket für den Aufgaben-Worker, ist unbelegt und vor dem Festschreiben zu prüfen.
+
+Die Lizenzangaben stammen aus Suchtreffern; die Lizenzdateien der Pakete sind nicht gelesen. Das ist Recherchestand, keine Rechtsauskunft. Es gelten diese Pflegeregeln:
 
 - Exakte Versionen stehen mit Hashes im Lockfile.
 - Jede Fachbibliothek liegt hinter genau einem eigenen Adaptermodul.
 - Schwere Pakete werden nur im Dienst `worker` und erst in der jeweiligen Aufgabe importiert.
 - Je Format gibt es Tests mit festen Referenzdateien.
 - Die Formatstände (Formatspezifikation der Deutschen Kreditwirtschaft, ZUGFeRD und XRechnung, DATEV, Anlage V) werden an zwei festen Terminen im Jahr geprüft.
+- Im Bau prüft ein Schritt die Lizenzen aller Pakete aus dem Lockfile gegen eine Positivliste und bricht bei einer unbekannten Lizenz ab.
+- Jedes Image enthält eine erzeugte Übersicht der Drittlizenzen mit allen Lizenztexten. Zu jedem Release gibt es ein Quelltextarchiv, und jedes Image ist einem Commit zugeordnet.
+- Schemadateien und Spezifikationen der Deutschen Kreditwirtschaft kommen nicht ins Repository, bis die Weitergabe geklärt ist.
 
 Verworfen wurden `schwifty` 2026.11.4 (die IBAN-Prüfung leistet `python-stdnum`), `pikepdf` und `pyHanko` (erst mit E-Signatur) und `xmlschema` als eigene Wahl (kommt nur über `sepaxml`).
 
 ## Vorab-Tests und Betreiberpflichten
 
-Diese Tests müssen vor dem Bau der jeweiligen Stufe abgeschlossen sein; ausgenommen sind die vier Fachdaten-Tests der Stufe 1, die Dokument 07 als Vorab-Test 12 begleitend führt: VPI-Datensatz und Regelwerk-Erstbefüllung vor M7, Kontoauszug-Korpus vor M10, Messdienst-Abrechnungen vor M15. Einordnung, Reihenfolge und Risiken stehen in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md) und [06 Meilensteine](06-meilensteine.md).
+Diese Tests müssen vor dem Bau der jeweiligen Stufe abgeschlossen sein; ausgenommen sind die vier Fachdaten-Tests der Stufe 1, die Dokument 07 als Vorab-Test 12 begleitend führt: VPI-Datensatz und Regelwerk-Erstbefüllung vor M7, Kontoauszug-Korpus vor M10, Messdienst-Abrechnungen vor M15. Die Zeile „Vertragstexte und Rechte“ ist seit der Entscheidung vom 22.12.2026 kein Auftrag an Dritte mehr, sondern eine eigene Vorarbeit vor M7. Einordnung, Reihenfolge und Risiken stehen in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md) und [06 Meilensteine](06-meilensteine.md).
+
+Einen Pilotnutzer gibt es noch nicht; Dateien eines Pilotnutzers stehen deshalb für keinen dieser Tests zur Verfügung. Die Tests zu Kontoauszügen und Messdienst-Abrechnungen arbeiten mit öffentlich verfügbaren Beispieldateien, Musterabrechnungen und selbst erzeugten Testdateien. Sobald ein Pilotnutzer benannt ist, werden sie mit echten Daten wiederholt; die Frage nach dem Pilotnutzer hält den Baubeginn nicht auf.
 
 | Vorab-Test | Vor Stufe | Vorgehen | Fertig, wenn |
 |---|---|---|---|
-| Kontoauszug-Korpus | 1 | Echte, anonymisierte Auszüge von mindestens fünf Banken sammeln (camt.053 und camt.052 in Version 08 und 02, ZIP, MT940, CSV). Feldliste und Abweichungen je Bank dokumentieren, danach einen Leser-Prototyp dagegen prüfen. | Für jede Datei stimmen Anzahl der Umsätze, Vorzeichen, Betrag, Datum, Gegenkonto, Referenzen und Saldenkette. Die Dateien liegen als Referenztests vor, und der Bedarf an CSV-Profilen ist entschieden. |
+| Kontoauszug-Korpus | 1 | Öffentlich verfügbare Beispieldateien sammeln und Testdateien selbst erzeugen, nach Möglichkeit zu mindestens fünf Banken (camt.053 und camt.052 in Version 08 und 02, ZIP, MT940, CSV). Echte Auszüge eines Betreibers stehen ohne Pilotnutzer nicht zur Verfügung. Feldliste und Abweichungen je Bank dokumentieren, danach einen Leser-Prototyp dagegen prüfen. | Für jede Datei stimmen Anzahl der Umsätze, Vorzeichen, Betrag, Datum, Gegenkonto, Referenzen und Saldenkette. Die Dateien liegen als Referenztests vor, und der Bedarf an CSV-Profilen ist entschieden. Die Bankformate gelten damit nur als gegen Beispieldateien geprüft; die Wiederholung mit echten, anonymisierten Auszügen ist ein offener Punkt. |
 | PDF-Messung | 1 | Auf einem ARM64-Gerät mit 2 GB RAM messen: Mietvertrag mit 5 Seiten, Abrechnung mit 15 Seiten und Tabellen, 300 Abrechnungen nacheinander in einem Prozess. Ausgabe als PDF/A-2u mit veraPDF prüfen. | Spitzenwert und Wachstum des Speichers sind gemessen, die Regel für den Neustart ist festgelegt, veraPDF meldet keine Fehler. Andernfalls fällt die Entscheidung für Typst. |
-| Vertragstexte und Rechte | 1 | Zwei bis drei Angebote von Fachkanzleien für Mietrecht einholen. Anforderungen: Bausteinstruktur, Varianten, Weiterverbreitung im Produkt, Pflege bei Rechtsänderungen. | Ein Angebot mit schriftlicher Rechteeinräumung und Pflegezusage liegt vor, und der Auftraggeber hat entschieden. |
+| Vertragstexte und Rechte | 1, vor M7 | Angebote von Fachkanzleien für Mietrecht werden nicht eingeholt, weil vorerst keine Kanzlei beauftragt wird. Stattdessen die Herkunftsregel je Baustein festlegen (Verfasser, Datum, Erklärung „ohne fremde Vorlage“, Umgang mit KI-Hilfe), die Lizenz des Vorlagenverzeichnisses festlegen (vorgesehen CC0-1.0) und die Themenliste der nicht mitgelieferten Klauseln sowie die Formhinweise mit Quelle aus der Recherche zusammenstellen. | Herkunftsregel und Lizenz sind festgelegt; Themenliste und Formhinweise liegen mit Quelle und Rechtsstand vor. Eine anwaltliche Prüfung liegt nicht vor; jede Systemvorlage trägt deshalb das Kennzeichen „ungeprüfter Mustertext“. |
 | VPI-Datensatz | 1 | Tabelle 61111-0002 über die Weboberfläche herunterladen, Lizenztext und Namensnennung prüfen, Dateiformat für die Auslieferung festlegen. Schnittstelle mit einem Testzugang ausprobieren und fünf Beispielrechnungen mit dem Rechner des Statistischen Bundesamts vergleichen. | Datensatz und Aktualisierungsweg sind beschrieben; die fünf Beispiele stimmen überein. |
-| Messdienst-Abrechnungen | 1 | Drei echte Abrechnungen verschiedener Messdienste auswerten, Feldliste ableiten, CO2-Angaben nachrechnen. Spezifikation des ARGE-Datenaustauschs in Version 3.10 anfragen. | Die Feldliste deckt alle drei Abrechnungen ab, die CO2-Werte lassen sich abstimmen, die Bezugsfrage der Spezifikation ist geklärt. |
-| Regelwerk-Erstbefüllung | 1 | Liste der Parameter der Stufe 1 mit Schlüssel, Wert, Gültigkeit, Rechtsgrundlage und Quelle erstellen und gegen `Research.md` prüfen. Zuständigkeit und Prüfweg festlegen. | Die Liste ist vollständig, jeder Wert hat eine Quelle, eine verantwortliche Person ist benannt. |
+| Messdienst-Abrechnungen | 1 | Drei öffentlich verfügbare Musterabrechnungen verschiedener Messdienste auswerten und um selbst erzeugte Testfälle ergänzen; echte Abrechnungen eines Betreibers stehen ohne Pilotnutzer nicht zur Verfügung. Feldliste ableiten, CO2-Angaben nachrechnen. Spezifikation des ARGE-Datenaustauschs in Version 3.10 anfragen. | Die Feldliste deckt alle drei Abrechnungen ab, die CO2-Werte lassen sich abstimmen, die Bezugsfrage der Spezifikation ist geklärt. Die Wiederholung mit echten Abrechnungen ist ein offener Punkt. |
+| Regelwerk-Erstbefüllung | 1 | Liste der Parameter der Stufe 1 mit Schlüssel, Wert, Gültigkeit, Rechtsgrundlage und Quelle erstellen und gegen `Research.md` prüfen. Zuständigkeit und Prüfweg festlegen. | Die Liste ist vollständig, jeder Wert hat eine Quelle, eine verantwortliche Person ist benannt. Die Werte sind damit gegen die Recherche abgeglichen, aber nicht anwaltlich oder steuerlich geprüft. |
 | E-Rechnungs-Beispiele | 2 | Offizielle Beispiele für ZUGFeRD und XRechnung durch Herauslösen, Schemaprüfung und Feldauslesen schicken und zehn Rechnungen von Hand nachprüfen. Ausgehende Verbindungen überwachen, Importzeit und Speicher messen. | Alle Beispiele werden gelesen, die zehn Stichproben stimmen, es gibt keine ausgehende Verbindung. |
 | SEPA-Datei-Annahme | 2 | Je eine Überweisungs- und Lastschriftdatei erzeugen, gegen die Schemata der Deutschen Kreditwirtschaft prüfen und bei zwei Banken im Portal hochladen, ohne freizugeben. Den Adressfehler in `sepaxml` nachstellen. | Beide Banken melden keinen Formatfehler. Die Zeichenregel (Umlaute erhalten oder umschreiben) ist entschieden, und der Umgang mit dem Adressfehler steht fest. |
 | Produktregistrierung | 2, früh anstoßen | Formular einreichen und die Frage zur Weitergabe der ID schriftlich an die Registrierungsstelle richten. | Produkt-ID und schriftliche Antwort liegen vor; das Auslieferungsmodell für die ID ist festgelegt. |
 | FinTS-Banktest | 2 | Mit eigener Produkt-ID gegen zwei bis drei Banken testen (eine Sparkasse, eine Volksbank, eine Direktbank). Fälle: Abruf als camt, Einzelüberweisung mit Übereinstimmung, Teilübereinstimmung und Abweichung, Sammelauftrag, Lastschrift, Decoupled-Freigabe. | Alle Fälle laufen bei mindestens zwei Banken. Sonst folgt ein Prototyp des Java-Helfers mit `hbci4j-core` und denselben Fällen. |
-| DATEV-Probeimport | 2 | Stapel mit 50 Buchungen einschließlich Umlauten, Storno und Kostenstellen erzeugen und von einer Steuerkanzlei in DATEV einlesen lassen. | Import ohne Fehler und Warnungen, die Salden stimmen überein. Schon vorher gilt: Das Journalmodell aus Stufe 1 enthält alle Pflichtfelder. |
+| DATEV-Probeimport | 2 | Stapel mit 50 Buchungen einschließlich Umlauten, Storno und Kostenstellen erzeugen und von einer Steuerkanzlei in DATEV einlesen lassen. Eine Steuerkanzlei ist vorerst nicht beauftragt; der Test steht bis dahin aus. | Import ohne Fehler und Warnungen, die Salden stimmen überein. Schon vorher gilt: Das Journalmodell aus Stufe 1 enthält alle Pflichtfelder. |
 
 Aus den Fachbausteinen folgen Pflichten für den Betreiber:
 
 - Kontoauszüge regelmäßig bei der Bank exportieren und importieren; im Banking das Format camt in Version 08 wählen, wenn es angeboten wird.
 - Releases und Regelwerk-Pakete einspielen und bei der Warnung zu veraltetem Regelwerk oder altem Indexstand handeln.
-- Vertragstexte verantworten: Eigene Änderungen an geprüften Vorlagen geschehen auf eigenes Risiko; unterschriebene Verträge werden als Scan abgelegt.
+- Vertragstexte verantworten: Die mitgelieferten Mustertexte sind nicht anwaltlich geprüft, und der Vermieter ist als Verwender für den Text verantwortlich, auch für eigene Änderungen. Der Betreiber übernimmt einen Mustertext als eigene Vorlage, bestätigt dabei den Hinweis, gibt die Vorlage selbst frei und beachtet die Formhinweise der Prüfliste. Unterschriebene Verträge werden als Scan abgelegt.
+- Kontenplan und Buchungsschema verantworten: Der mitgelieferte Kontenplan-Vorschlag und die Zuordnung zur Anlage V sind nicht steuerlich geprüft. Wer im Modus DOPPELT einen eigenen Kontenplan verwendet, stimmt ihn mit dem eigenen Steuerberater ab; die App prüft nur die technische Stimmigkeit.
 - Für Lastschriften eine Gläubiger-Identifikationsnummer bei der Bundesbank beantragen und Mandate einholen.
 - Für den direkten Bankzugang (Stufe 2) ein TAN-Verfahren einrichten und, falls nötig, eine eigene Produkt-ID registrieren.
 - Für den DATEV-Export Berater- und Mandantennummer sowie die Kontenzuordnung mit dem Steuerberater abstimmen.
@@ -413,15 +481,19 @@ Aus den Fachbausteinen folgen Pflichten für den Betreiber:
 - Nicht im Original geprüft sind die Formatspezifikation der Deutschen Kreditwirtschaft in Version 3.9, die dort erlaubten Zeichen (Umlaute) und die Lizenz ihrer Schemata für die Weitergabe.
 - Nicht geprüft sind die GENESIS-Dokumentation 5.1 im Volltext, Anmeldepflicht und Token sowie der Aufbau der Tabelle 61111-0002.
 - Die Spezifikation des ARGE-Datenaustauschs wurde nicht gefunden.
-- Offen sind die Nutzungsbedingungen der kostenlosen Mustermietverträge und die Kosten anwaltlicher Vertragstexte.
+- Offen sind die Nutzungsbedingungen der kostenlosen Mustermietverträge. Die Kosten anwaltlicher Vertragstexte sind nicht ermittelt, weil nach der Entscheidung vom 22.12.2026 vorerst keine Kanzlei beauftragt wird.
+- Die Rechercheergebnisse vom 22.12.2026 zu Mustertexten, Kontenplan und Lizenz stammen aus Websuche und wurden gegengeprüft. Nichts davon ist am Gesetzestext oder an Volltexten von Urteilen geprüft; die Urteile sind über Berichte und Zusammenfassungen belegt, und die Lizenzdateien der Pakete sind nicht gelesen.
+- Nicht anwaltlich geprüft sind die Mustertexte, die Formhinweise, die Themenliste der nicht mitgelieferten Klauseln, die Tabelle der Kündigungsfristen, das Mahnschreiben, der Aufbau der Betriebskostenabrechnung, die Prüfliste der Mindestangaben sowie die Fristen- und Verrechnungsregeln. Nicht steuerlich geprüft sind der Kontenplan-Vorschlag, das Buchungsschema und die Zuordnung zur Anlage V.
+- Ob der Hinweis „ungeprüft“ etwas am Risiko nach dem Unterlassungsklagengesetz ändert, sagt keine Quelle. Nicht geprüft ist, ob CC0-1.0 und die Erklärung zu erzeugten Dokumenten nach deutschem Recht wie beabsichtigt wirken. Offen ist auch die Rechtslage zur Übernahme der Kontenrahmen SKR 03 und SKR 04.
+- Ohne Pilotnutzer sind Bankformate und die Übernahme der Messdienst-Abrechnung nur gegen Beispieldateien und Musterabrechnungen prüfbar, nicht gegen echte Dateien eines Betreibers.
 - Unklar sind der aktuelle Stand von KoSIT-Validator und XRechnung-Konfiguration, das Verhältnis von `factur-x` 7.10 (Schemata 1.0.9) zum aktuellen ZUGFeRD-Stand und Typst nach 0.15.1.
 - Bei python-fints sind die aktuelle Liste getesteter Banken, die Empfängerüberprüfung bei Sammelaufträgen und das Verhalten bei den einzelnen TAN-Verfahren ungeprüft. Bei `hbci4j-core` wurde die Empfängerüberprüfung nur als Klassen im Archiv gesehen.
 - Unbelegt ist, ob Online-Banking-Portale für Privatkunden camt exportieren und wie die CSV-Formate der Banken aussehen.
 - Bei `WeasyPrint` sind die Kombination von PDF/A und PDF/UA in einem Dokument und die eingebaute Factur-X-Unterstützung ungeprüft, bei `holidays` die Vollständigkeit der Feiertage je Bundesland und der Bankarbeitstage.
 - Für das Regelwerk ist nur die Struktur vorgeschlagen. Die inhaltlichen Werte (CO2-Stufen, Gradtagszahlen, Basiszinssatz, Fristen) und die aktuelle Zeilenstruktur der Anlage V sind nicht geprüft.
-- Mehrere Rechtsaussagen sind eigenes Wissen ohne Beleg (Inhaltskontrolle von Formularklauseln, Zulässigkeit von Vertragsgeneratoren, Samstag als Werktag, Fristenregeln) und gehören in die anwaltliche Prüfung.
+- Mehrere Rechtsaussagen sind eigenes Wissen ohne Beleg (Inhaltskontrolle von Formularklauseln, Samstag als Werktag, Fristenregeln). Sie gehörten in eine anwaltliche Prüfung; die ist vorerst nicht beauftragt, die Aussagen bleiben also ungeprüft. Die Zulässigkeit von Vertragsgeneratoren ist inzwischen über Berichte zum Urteil des Bundesgerichtshofs belegt [26].
 - Eine E-Rechnung, die nur als XML vorliegt, wird in Stufe 1 archiviert, aber nicht lesbar dargestellt; die Ansicht kommt mit dem Auslesen in Stufe 2.
-- Entscheidungen des Auftraggebers stehen aus zu Kanzleibudget, Produktlizenz, Pilotbanken und Testdateien, Hersteller gegenüber der Deutschen Kreditwirtschaft, Pflege und Signatur des Regelwerks, Umfang der Heizkosten in Stufe 1, Startjahr der Anlage V und Steuerkanzlei für den Probeimport; sie sind in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md) gesammelt.
+- Der Auftraggeber hat am 22.12.2026 entschieden: Vorerst wird keine Kanzlei, keine Steuerberatung und keine Datenschutzberatung beauftragt, die App erscheint quelloffen unter einer Copyleft-Lizenz (vorgesehen ist die AGPL-3.0), und einen Pilotnutzer gibt es noch nicht. Entscheidungen stehen weiter aus zur Variante der Lizenz und zur Lizenz der Mustertexte, zum Hersteller gegenüber der Deutschen Kreditwirtschaft, zur Regel für Beiträge Dritter, zur Pflege der Mustertexte und des Regelwerks samt Signatur, zum Umfang der Heizkosten in Stufe 1, zum Startjahr der Anlage V und zur Steuerkanzlei für den Probeimport. Offen bleibt auch, wer Pilotnutzer wird und welche Banken und Messdienste er mitbringt. Die Punkte sind in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md) gesammelt.
 
 ## Quellen
 
@@ -450,6 +522,12 @@ Aus den Fachbausteinen folgen Pflichten für den Betreiber:
 23. [Destatis: Open Data GENESIS-Online, Schnittstelle und Lizenz][23]
 24. [Statistik Berlin-Brandenburg: VPI-Revision erklärt (Basis 2025 ab Januar 2028)][24]
 25. [Immoware24 Handbuch: Liegenschaften (ARGE-Versionen 3.05 bis 3.10)][25]
+26. [LTO: BGH I ZR 113/20, Vertragsgenerator ist keine unzulässige Rechtsdienstleistung][26]
+27. [LTO: LG Köln 33 O 35/19 zum Vertragsgenerator und zu Werbeaussagen][27]
+28. [Ferner Alsdorf: Urheberrechtlicher Schutz von Allgemeinen Geschäftsbedingungen][28]
+29. [anwalt24: BGH VIII ZR 10/92 vom 20.01.1993 (Mustermietvertrag)][29]
+30. [GNU-Projekt: Liste der Lizenzen und ihre Vereinbarkeit mit der GPL][30]
+31. [Debian: Lizenzangaben zu python-stdnum][31]
 
 [1]: https://www.bundesbank.de/resource/blob/965758/29e758805a74a13eb51cfec4727a31f0/472B63F073F071307366337C94F8C870/2025-10-05-verfahrensregeln-sepa-ueberweisung-data.pdf
 [2]: https://www.deutsche-bank.de/dam/deutschebank/de/shared/pdf/ub/camt_FactSheet.pdf
@@ -476,3 +554,9 @@ Aus den Fachbausteinen folgen Pflichten für den Betreiber:
 [23]: https://www.destatis.de/DE/Service/OpenData/genesis-api-webservice-oberflaeche.html
 [24]: https://www.statistik-berlin-brandenburg.de/news/2026/verbraucherpreise-revision-erklaert
 [25]: https://www.immoware24.de/wp-content/uploads/2025/01/7_Liegenschaften.pdf
+[26]: https://www.lto.de/recht/juristen/b/bgh-urteil-izr11320-vertragsgenerator-smartlaw-keine-unzulaessige-rechtsdienstleistung-rak-hamburg-rdg-legal-tech
+[27]: https://www.lto.de/recht/juristen/b/lg-koeln-urteil-33o3519-smartlaw-vertragsgenerator-legal-tech-modell-verboten-rdg
+[28]: https://www.ferner-alsdorf.de/agb-urheberrecht-schutz-rechtsanwalt/
+[29]: https://www.anwalt24.de/urteile/bgh/1993-01-20/viii-zr-10_92
+[30]: https://www.gnu.org/l/license-list.html
+[31]: https://sources.debian.org/src/python-stdnum/2.1-3/debian/copyright

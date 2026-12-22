@@ -14,7 +14,7 @@ Was die Entscheidung bringt:
 
 Was sie kostet:
 
-- **Mehr Ressourcen.** Geschätzt 230 bis 350 MB RAM im Leerlauf für die App, auf dem Gerät mit Betriebssystem und Docker 450 bis 700 MB. Das geplante Minimum sind 2 GB RAM. Der Go-Entwurf lag bei geschätzt 25 bis 50 MB.
+- **Mehr Ressourcen.** Geschätzt 230 bis 350 MB RAM im Leerlauf für die App, auf dem Gerät mit Betriebssystem und Docker 450 bis 700 MB. Das Minimum sind 2 GB RAM (am 22.12.2026 zugestimmt, verbindlich nach der Messung). Der Go-Entwurf lag bei geschätzt 25 bis 50 MB.
 - **Mehr Dienste.** Drei Container laufen dauerhaft, mit eigenem Zertifikatsdienst vier.
 - **Datenbankpflege.** Der Wechsel auf eine neue PostgreSQL-Hauptversion braucht einen geführten Ablauf, der zum Lieferumfang gehört.
 
@@ -33,7 +33,7 @@ Die Versionsstände stammen aus der Websuche vom Dezember 2026 und werden vor de
 | Hintergrundaufgaben | Djangos Aufgaben-Schnittstelle mit `django-tasks-db` | Die Aufgaben liegen in der Datenbank. Kein Redis, kein Celery, kein Cron [12]. |
 | Oberfläche | Django-Templates mit htmx 2.x | Kein Build-Schritt, keine externen Schriften oder Dienste. Djangos Adminfläche dient nur Betreiberaufgaben. |
 | Anmeldung | `django-allauth` mit zweitem Faktor | TOTP und Passkeys, eigenes Nutzermodell, zweiter Faktor für alle internen Nutzer Pflicht [13]. |
-| Passwortspeicherung | Argon2id mit Salt je Passwort und Pepper | Deine Zustimmung dazu steht noch aus, siehe [Passwörter](#passwörter-und-die-vorgabe-post-quantum-hashes). |
+| Passwortspeicherung | Argon2id mit Salt je Passwort und Pepper | Am 22.12.2026 zugestimmt, siehe [Passwörter](#passwörter-und-die-vorgabe-post-quantum-hashes). |
 | Änderungshistorie | Eigener Kern in PostgreSQL | Auslöser in der Datenbank, getrennte Rollen, Prüfkette. Keine fertige Bibliothek erfüllt die Vorgabe [14]. |
 | PDF | WeasyPrint | Erzeugt PDF/A aus denselben Vorlagen wie die Oberfläche, nur im Hintergrunddienst [15]. |
 | Bankdateien | Eigener Leser für camt.053, `mt-940` für MT940 | Direkter Bankzugang kommt erst in Stufe 2, mit `python-fints` [16]. |
@@ -41,6 +41,7 @@ Die Versionsstände stammen aus der Websuche vom Dezember 2026 und werden vor de
 | Backup | `pg_dump` und restic | Zweites Ziel ist ein Gerät, das nur neue Daten annimmt [17]. |
 | Auslieferung | Docker Compose | Dienste `db`, `web`, `worker`, wahlweise `caddy`; Migrationen laufen als getrennter Einmal-Lauf. |
 | Abhängigkeiten | `uv` mit Sperrdatei und Prüfsummen | Das Image wird nur aus der Sperrdatei gebaut. |
+| Lizenz | Copyleft, vorgesehen AGPL-3.0 | Am 22.12.2026 entschieden. Die geplanten Bibliotheken sind nach dem Recherchestand damit vereinbar; bei jedem Bau prüft eine Lizenzprüfung alle Pakete. Einzelheiten in Dokument 05 des Plans. |
 
 Erst in Stufe 2 kommen dazu: `sepaxml` für SEPA-Dateien, `python-fints` für den direkten Bankzugang, `factur-x` für E-Rechnungen und, nur wahlweise und frühestens im Paket Umsatzsteuer und Gewerbe, ein Java-Hilfsprogramm für die amtliche E-Rechnungs-Prüfung und als Rückfall für den Bankzugang, das nur bei Bedarf startet. EBICS wird in Stufe 1 und 2 nicht eingebaut. Mit dem Java-Helfer stiege das Minimum auf geschätzt 4 GB RAM.
 
@@ -58,7 +59,7 @@ Die Details stehen in den Plandokumenten. Hier die Kurzfassung.
 
 Einen genormten Post-Quantum-Passwort-Hash gibt es nicht. Die Post-Quanten-Standards betreffen Schlüsselaustausch und Signaturen [4]. Ein Quantencomputer kann das Durchprobieren von Passwörtern höchstens quadratisch beschleunigen, und speicherintensive Verfahren erschweren selbst das [5].
 
-Der Vorschlag: Argon2id, die erste Wahl von OWASP [1] [3], mit 64 MB Speicher, drei Durchläufen und 256 Bit Ausgabe. Jedes Passwort bekommt einen eigenen zufälligen Salt. Dazu kommt ein Pepper, ein geheimer Schlüssel außerhalb der Datenbank. Die Passwortregeln folgen NIST [2].
+Die Umsetzung, der du am 22.12.2026 zugestimmt hast: Argon2id, die erste Wahl von OWASP [1] [3], mit 64 MB Speicher, drei Durchläufen und 256 Bit Ausgabe. Jedes Passwort bekommt einen eigenen zufälligen Salt. Dazu kommt ein Pepper, ein geheimer Schlüssel außerhalb der Datenbank. Die Passwortregeln folgen NIST [2].
 
 Echte Post-Quanten-Verfahren setzt der Plan bei der Verbindung ein (TLS mit X25519MLKEM768) und bei den Signaturen der Prüfpunkte (ML-DSA neben Ed25519). Das BSI empfiehlt, solche Verfahren mit klassischen zu kombinieren [8].
 

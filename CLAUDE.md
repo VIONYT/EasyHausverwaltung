@@ -11,6 +11,8 @@ Self-hosted Web-App für Haus- und Mietverwaltung in Deutschland.
 
 Planungsphase. Es wird nicht programmiert, bis der Auftraggeber es ausdrücklich freigibt.
 
+Entschieden am 22.12.2026: Passwortverfahren, Zusage zur Revisionssicherheit, Copyleft-Lizenz, Mindesthardware, Statusregel. Vorerst werden keine Kanzlei, Steuerberatung oder Datenschutzberatung beauftragt, und es gibt noch keinen Pilotnutzer. Die Einzelheiten und die offenen Entscheidungen stehen in `plan/07-vorab-klaerungen-und-risiken.md`.
+
 ## Kennzeichnungsregel für `Features.md`
 
 Nach jeder Arbeit an einer Funktion den Status in `Features.md` eintragen:
@@ -18,5 +20,7 @@ Nach jeder Arbeit an einer Funktion den Status in `Features.md` eintragen:
 - ✅ Funktion fertiggestellt
 - ⚠️ etwas an der Funktion ist unklar oder sie ist nicht vollständig fertiggestellt; kurz dazuschreiben, was offen ist
 - ❌ Funktion noch nicht begonnen oder nicht bearbeitet
+
+Eine Funktion erhält ✅, wenn der für ihre Stufe geplante Umfang abgenommen ist. Was darüber hinausgeht, wird als eigene Zeile mit ❌ abgespalten.
 
 Neue Funktionen kommen mit ❌ in die Liste.

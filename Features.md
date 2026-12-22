@@ -8,6 +8,8 @@ Alle Funktionen, die aus `Research.md` abgeleitet sind, mit Umsetzungsstatus. Be
 - ⚠️ unklar oder nicht vollständig fertiggestellt (mit Notiz, was offen ist)
 - ❌ noch nicht begonnen oder nicht bearbeitet
 
+Eine Funktion erhält ✅, wenn der für ihre Stufe geplante Umfang abgenommen ist. Was darüber hinausgeht, wird als eigene Zeile mit ❌ abgespalten (entschieden am 22.12.2026).
+
 **Aufbau**
 
 - Stufe 1 bis 3 sind die Kernfunktionen: alles, was die Recherche für die jeweilige Zielgruppe als Muss einstuft oder was als Kernfunktion vorgegeben wurde.
@@ -32,6 +34,7 @@ Stand: 22.12.2026. Es ist noch nichts umgesetzt.
 - ❌ Mietvertrag aus Vorlagen erstellen
 - ❌ Untermietvertrag erstellen
 - ❌ Garagen- und Stellplatzvertrag erstellen
+- ❌ Bearbeitbare Vertragsvorlagen mit Platzhaltern und Mustertexten
 - ❌ Staffelmiete
 - ❌ Indexmiete
 - ❌ Kautionsverwaltung
@@ -47,6 +50,7 @@ Stand: 22.12.2026. Es ist noch nichts umgesetzt.
 - ❌ Mahnung aus dem Mieterkonto
 - ❌ Eingangsrechnungsbuch mit Umlagezuordnung
 - ❌ Buchführungsart je Buchungskreis
+- ❌ Eigener Kontenplan und eigenes Buchungsschema je Buchungskreis
 
 ### 5. Steuern und Auswertungen
 
@@ -88,7 +92,7 @@ Stand: 22.12.2026. Es ist noch nichts umgesetzt.
 Vorgaben vom 22.12.2026 für die self-hosted App. Die Muss-Funktionen der Kategorie 14 stehen oben in Stufe 1. Wie die Vorgaben umgesetzt werden sollen, steht in `Stack.md`.
 
 - ❌ Self-Hosted-Betrieb mit geringem Ressourcenbedarf
-- ⚠️ Passwortspeicherung mit eigenem Salt je Nutzer (noch nicht begonnen; unklar ist das Verfahren: Einen genormten Post-Quantum-Passwort-Hash gibt es nicht. Vorschlag in `Stack.md`: Argon2id mit 256 Bit Ausgabe, Salt je Nutzer und Pepper. Entscheidung offen)
+- ❌ Passwortspeicherung mit eigenem Salt je Nutzer (Verfahren am 22.12.2026 entschieden: Argon2id mit 256 Bit Ausgabe, Salt je Passwort und Pepper)
 - ❌ Änderungshistorie aller Änderungen je Nutzer, in der Adminfläche einsehbar
 - ❌ Revisionssichere Speicherung
 - ❌ Revisionssichere Backups mit Wiederherstellung
