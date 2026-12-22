@@ -85,10 +85,10 @@ Stand: 22.12.2026. Es ist noch nichts umgesetzt.
 
 ## Plattform, Sicherheit und Datenschutz
 
-Vorgaben vom 22.12.2026 für die self-hosted App. Die Muss-Funktionen der Kategorie 14 stehen oben in Stufe 1.
+Vorgaben vom 22.12.2026 für die self-hosted App. Die Muss-Funktionen der Kategorie 14 stehen oben in Stufe 1. Wie die Vorgaben umgesetzt werden sollen, steht in `Stack.md`.
 
 - ❌ Self-Hosted-Betrieb mit geringem Ressourcenbedarf
-- ❌ Passwortspeicherung mit eigenem Salt je Nutzer (Vorgabe: Post-Quantum-Hashes; das Verfahren legt die Stack-Planung fest)
+- ⚠️ Passwortspeicherung mit eigenem Salt je Nutzer (noch nicht begonnen; unklar ist das Verfahren: Einen genormten Post-Quantum-Passwort-Hash gibt es nicht. Vorschlag in `Stack.md`: Argon2id mit 256 Bit Ausgabe, Salt je Nutzer und Pepper. Entscheidung offen)
 - ❌ Änderungshistorie aller Änderungen je Nutzer, in der Adminfläche einsehbar
 - ❌ Revisionssichere Speicherung
 - ❌ Revisionssichere Backups mit Wiederherstellung

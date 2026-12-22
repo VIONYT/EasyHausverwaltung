@@ -4,6 +4,7 @@ Self-hosted Web-App für Haus- und Mietverwaltung in Deutschland.
 
 - `Research.md`: Recherche zu Funktionen, Rechtsrahmen und Markt, mit Quellen.
 - `Features.md`: Liste der Funktionen mit Umsetzungsstatus.
+- `Stack.md`: Vorschlag für den Software-Stack, noch nicht entschieden.
 
 ## Kennzeichnungsregel für `Features.md`
 
