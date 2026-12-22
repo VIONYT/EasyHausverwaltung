@@ -10,7 +10,7 @@ Teil des Umsetzungsplans, Übersicht in [Plan.md](../Plan.md). Stand: 22.12.2026
 - Ein Backup besteht aus einem Datenbankabzug, der Dokumentenablage und einem signierten Inhaltsverzeichnis. Das Programm restic sichert es verschlüsselt an zwei unabhängige Ziele. Als manipulationsfest belegt ist nur ein `rest-server` im Nur-Anfügen-Betrieb auf einem zweiten Gerät.
 - Ein automatischer Wiederherstellungstest läuft monatlich. Die Wiederherstellung auf einem leeren Gerät ist ein Befehl (`hv restore`) und braucht nur das Schlüsselpaket und ein Backup-Ziel.
 - Das Schlüsselpaket entsteht auf der Kommandozeile mit dem Programm age. Geht es oder seine Passphrase verloren, sind die Backups unlesbar; die Software kann das nicht ausgleichen.
-- Ein Teil der Sicherheit liegt beim Betreiber: externes Backup-Ziel, ausgelagertes Schlüsselpaket, Updates und eine jährliche Wiederherstellungsübung. Die Pflichten stehen als Liste in Abschnitt 13.
+- Ein Teil der Sicherheit liegt beim Betreiber: externes Backup-Ziel, ausgelagertes Schlüsselpaket, Updates und eine jährliche Wiederherstellungsübung. Die Pflichten aus diesem Teil stehen als Liste in Abschnitt 13. Die vollständige Liste über alle Planteile steht in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md); die Checkliste des Einrichtungsassistenten verwendet die vollständige Liste.
 
 ## 1. Zielbild der Auslieferung
 
@@ -19,8 +19,8 @@ Ein Release ist ein Bündel aus der Compose-Datei `compose.yaml`, der Datei `.en
 | Dienst | Art | Image | Aufgabe | Geheimnisse im Container |
 |---|---|---|---|---|
 | `db` | Dauerdienst | offizielles `postgres`-Image 18, Debian-Variante [1] | Datenbank; der Port wird nie nach außen veröffentlicht. | Superuser-Passwort aus Datei |
-| `web` | Dauerdienst | App-Image | Django-Anwendung unter Gunicorn; kein ausgehender Internetzugang. | Passwort von `hv_app`, `SECRET_KEY`, Pepper, Feldschlüssel |
-| `worker` | Dauerdienst | App-Image | Hintergrundaufgaben, Zeitsteuerung, Backup, Warnmails. | wie `web`, dazu Signaturschlüssel für Prüfpunkte, restic-Passwörter, Zugang zum Backup-Ziel, SMTP-Passwort, Passwörter von `hv_backup` und `hv_restoretest` |
+| `web` | Dauerdienst | App-Image | Django-Anwendung unter Gunicorn; kein ausgehender Internetzugang. | Passwort von `hv_app`, `SECRET_KEY`, Pepper, Feldschlüssel, Suchschlüssel |
+| `worker` | Dauerdienst | App-Image | Hintergrundaufgaben, Zeitsteuerung, Backup, Warnmails. | wie `web`, dazu Signaturschlüssel für Prüfpunkte, restic-Passwörter, Zugang zum Backup-Ziel, Passwörter von `hv_backup` und `hv_restoretest`. Das SMTP-Passwort steht feldverschlüsselt in der Datenbank (Dokument 03). |
 | `caddy` | Dauerdienst, abschaltbar | offizielles Caddy-Image, neueste 2.11.x | TLS, Weiterleitung, Komprimierung. | nur in TLS-Variante B ein DNS-Token |
 | `db-pflege` | Einmal-Lauf | App-Image | Legt als Superuser Rollen und Rechte an und gleicht sie ab. | Superuser-Passwort |
 | `migrate` | Einmal-Lauf | App-Image | Führt als `hv_owner` die Migrationen aus und prüft die Trigger der Änderungshistorie. | Passwort von `hv_owner` |
@@ -104,7 +104,7 @@ Spätere Stufen brauchen keinen Umbau: Ein Portal verlangt nur mehr Gunicorn-Wor
 | `max_connections` | 12 | 20 |
 | `autovacuum_max_workers` | 1 | 2 |
 
-In beiden Profilen gilt: `io_method` auf `sync` (kein Pool aus Ein- und Ausgabeprozessen), `jit` aus, keine parallelen Abfragen, logische Replikation aus, `max_wal_size` 256 MB, `idle_in_transaction_session_timeout` 60 s, `statement_timeout` 30 s für `hv_app` und ein `lock_timeout` für Migrationen. Nie angetastet werden `fsync`, `full_page_writes`, `synchronous_commit` und die Prüfsummen; gespart wird an Speicher, nicht an Datensicherheit. Die Werte sind Planwerte und werden im Vorab-Test überprüft. Anhaltspunkte sind ein Bericht über PostgreSQL 18 mit `shared_buffers` 32 MB und 25 Verbindungen unter 140 MB Limit [13] und ein Vortrag, der bis zu 10 MB je neuer Verbindung nennt [14]. Jede Hauptversion bekommt eine eigene Konfigurationsdatei, weil PostgreSQL 19 die Einstellung `io_workers` entfernt hat und laut einem Bericht mit einer 18er-Datei nicht startet [15].
+In beiden Profilen gilt: `io_method` auf `sync` (kein Pool aus Ein- und Ausgabeprozessen), `jit` aus, keine parallelen Abfragen, logische Replikation aus, `max_wal_size` 256 MB, `idle_in_transaction_session_timeout` 60 s, `statement_timeout` 30 s für Verbindungen des Dienstes `web` und 10 Minuten für den Dienst `worker` (je Verbindung gesetzt, weil beide die Rolle `hv_app` nutzen), `lock_timeout` 10 s für `hv_app` und ein eigenes `lock_timeout` für Migrationen. Nie angetastet werden `fsync`, `full_page_writes`, `synchronous_commit` und die Prüfsummen; gespart wird an Speicher, nicht an Datensicherheit. Die Werte sind Planwerte und werden im Vorab-Test überprüft. Anhaltspunkte sind ein Bericht über PostgreSQL 18 mit `shared_buffers` 32 MB und 25 Verbindungen unter 140 MB Limit [13] und ein Vortrag, der bis zu 10 MB je neuer Verbindung nennt [14]. Jede Hauptversion bekommt eine eigene Konfigurationsdatei, weil PostgreSQL 19 die Einstellung `io_workers` entfernt hat und laut einem Bericht mit einer 18er-Datei nicht startet [15].
 
 ### Rollen
 
@@ -113,7 +113,7 @@ In beiden Profilen gilt: `io_method` auf `sync` (kein Pool aus Ein- und Ausgabep
 | `hv_owner` | Anmelderolle, kein Superuser | Besitzt Datenbank und Objekte; nur für Migrationen. | `migrate` |
 | `hv_laufzeit` | Gruppenrolle ohne Anmeldung | Trägt die Laufzeitrechte: keine Strukturänderungen, kein `TRUNCATE`. | niemand direkt |
 | `hv_app` | Anmelderolle, Mitglied von `hv_laufzeit` | Laufzeitzugang der Anwendung. | `web`, `worker` |
-| `hv_backup` | Anmelderolle | Liest alle Daten über `pg_read_all_data`, schreibt nichts. | Backup im `worker` |
+| `hv_backup` | Anmelderolle | Liest alle Daten über `pg_read_all_data` und erhält zusätzlich das Rollenattribut `BYPASSRLS`, sobald Row-Level-Security eingeschaltet ist, weil `pg_dump` sonst an der ersten Tabelle mit Zeilenregeln abbricht; schreibt nichts. | Backup im `worker` |
 | `hv_restoretest` | Anmelderolle | Darf Datenbanken anlegen, hat keinen Zugriff auf die Produktivdatenbank. | Wiederherstellungstest im `worker` |
 
 `db-pflege` legt diese Rollen bei jedem Start an und gleicht sie ab; der Lauf ist wiederholbar, ohne etwas zu verändern, das schon stimmt. Das Recht `CONNECT` wird `PUBLIC` entzogen. Weil die Rollen feste Namen haben und bei jedem Start erzeugt werden, braucht die Wiederherstellung keine Rollen aus dem Backup. Die Init-Skripte des `postgres`-Images laufen nur bei leerem Datenverzeichnis und taugen deshalb nicht für spätere Rollenänderungen [1]. Als Notzugang für den Betreiber dient `psql` im `db`-Container über den lokalen Socket, aufgerufen über einen protokollierten `hv`-Befehl.
@@ -141,7 +141,7 @@ Die Einrichtung hat zwei Teile: den Befehl `hv init` auf der Kommandozeile und e
 3. Der Assistent führt die Selbstprüfung aus (Abschnitt 12).
 4. Der Betreiber legt das Admin-Konto an und richtet den zweiten Faktor ein; er ist Pflicht, Wiederherstellungscodes werden ausgegeben.
 5. Der Betreiber bestätigt das Schlüsselpaket, indem er den Prüfcode vom Notfallblatt eintippt; der Assistent nennt die Folgen eines Verlusts im Klartext.
-6. Der Betreiber richtet die Backup-Ziele ein; es folgen sofort ein Erstbackup und eine kleine Probe-Wiederherstellung. „Später“ ist möglich, erzeugt aber eine Dauerwarnung.
+6. Der Betreiber richtet die Backup-Ziele ein. Die Zugangsdaten gibt er auf der Kommandozeile über das Skript `hv` ein, weil nur `worker` sie lesen darf; der Assistent prüft die Verbindung und löst sofort ein Erstbackup und eine kleine Probe-Wiederherstellung aus. Weil das Schlüsselpaket aus Schritt 1 den Zugang noch nicht enthält, folgt `hv keys export` mit neuer Bestätigung des Prüfcodes. „Später“ ist möglich, erzeugt aber eine Dauerwarnung.
 7. Der Betreiber trägt den Mailversand für Warnmails ein und löst eine Testmail aus.
 8. Der Betreiber hakt die Liste der Betreiberpflichten ab; das Datum wird gespeichert.
 
@@ -150,8 +150,8 @@ Geheimnisse liegen als einzelne Dateien in `./secrets` und werden über Compose-
 | Schlüsselpaket | Festlegung |
 |---|---|
 | Entstehung | Auf der Kommandozeile mit `hv init`, später mit `hv keys export`; nie im Browser. |
-| Form | Eine mit age und Passphrase verschlüsselte Datei und ein Notfallblatt als Textdatei zum Ausdrucken, abgelegt in `./export`. |
-| Inhalt | Pepper, Feldschlüssel, `SECRET_KEY`, Signaturschlüssel, restic-Passwörter, Zugang zum Backup-Ziel, Fingerabdruck über alle Schlüsselkennungen, Kurzanleitung zur Wiederherstellung ohne die App. |
+| Form | Eine mit age und Passphrase verschlüsselte Datei und ein Notfallblatt zum Ausdrucken mit Passphrase, Schlüsselpaket als QR-Code, Prüfcode und Wiederherstellungsanleitung (Aufbau in Dokument 03), abgelegt in `./export`. |
+| Inhalt | Pepper, Feldschlüssel samt noch benötigten Vorgängern, Suchschlüssel, `SECRET_KEY` samt Vorgängern, Signaturschlüssel, restic-Passwörter, Zugang zum Backup-Ziel (erst nach dessen Einrichtung; das Paket gilt danach als veraltet, bis `hv keys export` neu gelaufen und bestätigt ist), Fingerabdruck über alle Schlüsselkennungen, Kurzanleitung zur Wiederherstellung ohne die App. |
 | Warnungen | Solange das Paket noch auf dem Server liegt, und nach jedem Schlüsselwechsel, bis ein neues Paket bestätigt ist. Die Adminfläche zeigt den Fingerabdruck zum Vergleich mit dem Notfallblatt. |
 | Abgrenzung | Die Schlüssel stehen bewusst nicht im restic-Bestand. |
 
@@ -164,7 +164,7 @@ Caddy übernimmt die Verschlüsselung der Verbindung. Eingesetzt wird die neuest
 | Variante | Lage | Lösung | Hinweis |
 |---|---|---|---|
 | A | Öffentlicher Server mit Domain | Automatisches Zertifikat von Let's Encrypt über Port 80 und 443. | Standardfall. |
-| B | Heimnetz mit eigener Domain, von außen nicht erreichbar | Nachweis über einen DNS-Eintrag (DNS-01) mit eigenem Caddy-Build samt DNS-Modul. | In Version 1.0 nur dokumentiert und für ein bis zwei Anbieter geprüft. |
+| B | Heimnetz mit eigener Domain, von außen nicht erreichbar | Nachweis über einen DNS-Eintrag (DNS-01) mit eigenem Caddy-Build samt DNS-Modul. | In Version 1.0 nur dokumentiert, kein geprüfter Weg; erprobt wird er nur im Vorab-Test mit ein bis zwei Anbietern. |
 | C | Heimnetz ohne Domain | Interne Zertifizierungsstelle von Caddy; das Wurzelzertifikat wird unter fester Adresse angeboten und einmal je Gerät installiert. | Nach einem Neuaufbau ohne Caddy-Daten entsteht eine neue Wurzel. |
 | D | Vorhandener Proxy oder VPN | Caddy aus; die App vertraut nur dem benannten Proxy. | TLS liegt dann beim Betreiber. |
 
@@ -175,12 +175,12 @@ In allen Varianten gilt ein fester Hostname, keine IP-Adresse. Passkeys (Anmeldu
 Das Backup ist eine Aufgabe im `worker`. Sie läuft täglich um 01:30, vor jeder Migration und auf Wunsch stündlich. Das Verlustfenster beträgt damit bis zu 24 Stunden, bei stündlicher Sicherung bis zu einer Stunde.
 
 1. Vorprüfung und Sperre gegen parallele Löschläufe.
-2. Signierter Prüfpunkt, also ein unterschriebener Stand der Prüfketten für Daten und Zugriffe (siehe [02 Änderungshistorie und Revisionssicherheit](02-aenderungshistorie-und-revisionssicherheit.md)).
+2. Signierter Prüfpunkt, also ein unterschriebener Stand der Prüfketten für Daten und Zugriffe (siehe [02 Änderungshistorie und Revisionssicherheit](02-aenderungshistorie-und-revisionssicherheit.md)). Dazu wird das Kettensegment seit dem letzten Prüfpunkt in ein eigenes Segmentverzeichnis neben der Dokumentenablage geschrieben, das nie geleert wird.
 3. Eine Transaktion exportiert einen Snapshot (einen eingefrorenen Lesestand der Datenbank), liest darin Zeilenzahlen und Kettenkopf und startet `pg_dump` mit genau diesem Snapshot: Custom-Format, Komprimierung aus, Rolle `hv_backup`, Client passend zur Hauptversion des Servers.
 4. Rollen und Rolleneinstellungen werden ohne Passwörter als Referenzdatei abgelegt.
 5. Der Datenbankabzug wird auf Lesbarkeit geprüft (Inhaltsverzeichnis, Größenvergleich zum Vortag).
 6. Das Manifest, das Inhaltsverzeichnis der Sicherung, entsteht und wird signiert. Es enthält App-Version, Migrationsstand, PostgreSQL-Version, Hash und Größe des Abzugs, Zeilenzahlen je Tabelle, Anzahl, Gesamtgröße und einen Hash über die sortierte Hashliste der Dokumente, den Prüfpunkt und die Schlüsselkennungen.
-7. restic sichert Zwischenablage und Dokumentenablage mit festem Hostnamen und Kennzeichnungen, erst an das lokale Ziel und danach unabhängig an das externe Ziel.
+7. restic sichert Zwischenablage, Dokumentenablage und Segmentverzeichnis mit festem Hostnamen und Kennzeichnungen, erst an das lokale Ziel und danach unabhängig an das externe Ziel.
 8. Das Ergebnis je Ziel wird in einer Tabelle festgehalten, die Zwischenablage geleert, die Warnungen werden aktualisiert.
 
 Durch den exportierten Snapshot passen Manifest und Abzug exakt zusammen. Das Custom-Format komprimiert in der Voreinstellung; komprimierte Abzüge kann restic kaum deduplizieren, deshalb bleibt die Komprimierung aus und restic komprimiert selbst. Dokumente sind unter ihrem Hash abgelegt und werden nie überschrieben, daher genügt die Reihenfolge „erst Datenbank, dann Dateien“. Zwei unabhängige Läufe statt einer Kopie von Ziel zu Ziel verhindern, dass ein Fehler im ersten Bestand in den zweiten wandert. Verworfen wurden eine Dateikopie des Datenverzeichnisses, das Directory-Format, `restic copy` zwischen den Zielen und das Zurückspielen von Rollen aus dem Backup.
@@ -215,6 +215,8 @@ Die stündliche Selbstprüfung ermittelt die Warnungen. Sie erscheinen als Banne
 | Rot | Letztes erfolgreiches Backup je Ziel | älter als 26 Stunden |
 | Rot | Wiederherstellungstest | älter als 35 Tage oder fehlgeschlagen |
 | Rot | Prüfung der Prüfketten | fehlgeschlagen |
+| Rot | Letzter signierter Prüfpunkt | älter als 26 Stunden |
+| Gelb | Prüfung vom zweiten Gerät | seit 35 Tagen kein Ergebnis eingetragen |
 | Rot | Freier Platz | unter 10 Prozent oder unter dem Zweifachen der Datenbankgröße |
 | Gelb | Prüfung des restic-Bestands | älter als 8 Tage |
 | Gelb | Externes Nur-Anfügen-Ziel | fehlt; Dauerwarnung, nicht wegklickbar |
@@ -245,17 +247,17 @@ Der Befehl `hv restore` läuft auf einem frischen Gerät mit Docker.
 1. Er fragt nach Schlüsselpaket und Passphrase, dem Backup-Ziel und der gewünschten Sicherung (Vorgabe: die neueste).
 2. Er stellt die Geheimnisse aus dem Schlüsselpaket her.
 3. Er lädt die App-Version und die PostgreSQL-Hauptversion, die im Manifest stehen.
-4. Er legt die Rollen an (`db-pflege`) und spielt Datenbankabzug und Dokumente zurück.
-5. Er prüft Manifest, Signatur, Zeilenzahlen und Prüfketten.
-6. Er startet die fristbasierten Löschläufe und gibt einen Bericht aus.
+4. Er legt die Rollen an (`db-pflege`) und spielt Datenbankabzug und Dokumente zurück. Den Event-Trigger der Änderungshistorie legt `db-pflege` erst danach an (Dokument 02).
+5. Er prüft Manifest, Signatur, Zeilenzahlen und Prüfketten und schreibt das signierte Ereignis „Wiederherstellung“ in die Kette (Dokument 02).
+6. Er erzeugt den fristbasierten Löschvorschlag neu und gibt einen Bericht aus. Gelöscht wird erst, wenn ein Administrator den Vorschlag nach erneuter Anmeldung bestätigt hat (Regel aus 02); bis dahin zeigt die Adminfläche eine rote Warnung.
 
 Feste Rollen und die Versionsangabe im Manifest nehmen die drei üblichen Hürden weg: passende Server-Version, Rollen und der Aufruf von `pg_restore`. Die Anleitung hat drei Abschnitte: was man braucht, der eine Befehl, was danach zu tun ist (Hostnamen beibehalten wegen der Passkeys, das Zertifikat entsteht neu, in Variante C das Wurzelzertifikat neu verteilen). Zwei weitere Seiten beschreiben den Weg ohne die App mit restic, age und `pg_restore` von Hand, damit die Daten erreichbar bleiben, falls das Projekt endet. Einzelne feldverschlüsselte Werte lassen sich ohne die App nur mit einem kleinen Skript nach dokumentiertem Format entschlüsseln.
 
-Ein Backup enthält Daten, die in der App inzwischen gelöscht wurden. Deshalb laufen die Löschläufe sofort nach jeder Wiederherstellung; einzelne Löschungen auf Antrag aus der Zeit nach dem Backup muss der Betreiber anhand seiner eigenen Aufzeichnungen wiederholen. Nicht unterstützt werden die Wiederherstellung über die Weboberfläche und das Rückspielen einzelner Mandanten oder Datensätze; dafür gibt es Änderungshistorie und Archiv.
+Ein Backup enthält Daten, die in der App inzwischen gelöscht wurden. Deshalb erzeugt `hv restore` sofort einen neuen Löschvorschlag, den ein Administrator bestätigt; einzelne Löschungen auf Antrag aus der Zeit nach dem Backup muss der Betreiber anhand seiner eigenen Aufzeichnungen wiederholen. Nicht unterstützt werden die Wiederherstellung über die Weboberfläche und das Rückspielen einzelner Mandanten oder Datensätze; dafür gibt es Änderungshistorie und Archiv.
 
 ## 11. Updates und Rückweg
 
-Jedes Release schreibt eine getestete Kombination aus App, PostgreSQL-Wartungsversion und Caddy fest; der Betreiber ändert nur `HV_VERSION`. Automatische Updates gibt es nicht, die Update-Prüfung im Netz ist in der Voreinstellung aus; auf Sicherheitsupdates weisen die Warnung zur App-Version und eine Mailingliste hin. Der Befehl `hv update` läuft so:
+Jedes Release schreibt eine getestete Kombination aus App, PostgreSQL-Wartungsversion und Caddy fest; der Betreiber ändert nur `HV_VERSION`. Weil die Digests von PostgreSQL und Caddy, die Konfigurationsvorlagen und das Skript `hv` im Bündel und nicht in der `.env` stehen, holt `hv update` als ersten Schritt das Bündel der neuen Version, prüft dessen Prüfsumme und ersetzt diese Dateien. Verteilweg und Prüfung des Bündels sind noch festzulegen (Entscheidung 3 in 07). Automatische Updates gibt es nicht, die Update-Prüfung im Netz ist in der Voreinstellung aus; auf Sicherheitsupdates weisen die Warnung zur App-Version und eine Mailingliste hin. Der Befehl `hv update` läuft so:
 
 1. Neue Images laden.
 2. `web` und `worker` stoppen.
@@ -299,10 +301,10 @@ Die Diagnoseseite ist nur für Administratoren nach erneuter Anmeldung erreichba
 ## 13. Betreiberpflichten
 
 - Datenträger verschlüsseln (LUKS oder die Verschlüsselung des Netzwerkspeichers), einschließlich Docker-Volumes und lokalem Backup-Datenträger.
-- Schlüsselpaket und Notfallblatt an zwei Orten außerhalb des Servers verwahren, die Passphrase getrennt davon; nach jedem Schlüsselwechsel neu exportieren und die Kopie auf dem Server löschen.
+- Das ausgedruckte Notfallblatt unter Verschluss und die Schlüsselpaket-Datei an einem zweiten Ort außerhalb des Servers verwahren. Das Notfallblatt trägt laut Dokument 03 die Passphrase und das Schlüsselpaket als QR-Code und öffnet deshalb allein alle Schlüssel; die Passphrase wird nie zusammen mit der Datei digital abgelegt; nach jedem Schlüsselwechsel neu exportieren und die Kopie auf dem Server löschen.
 - Ein externes Nur-Anfügen-Ziel auf einem zweiten Gerät einrichten und erreichbar halten, möglichst an einem anderen Ort; ersatzweise Wechselplatten wöchentlich tauschen und außer Haus lagern. Das Backup-Gerät selbst pflegen (Updates, Plattenplatz) und dessen Alarm-Mails lesen.
 - Warnungen in der Adminfläche mindestens wöchentlich ansehen oder Warnmails einrichten; auf rote Warnungen innerhalb eines Tages reagieren.
-- Einmal im Jahr eine vollständige Wiederherstellung auf einem anderen Gerät üben, nur mit Schlüsselpaket und externem Backup.
+- Einmal im Jahr eine vollständige Wiederherstellung auf einem anderen Gerät üben, nur mit Schlüsselpaket und externem Backup. Mindestens monatlich die Prüfung der Prüfpunkte vom zweiten Gerät ausführen, das Ergebnis eintragen und ältere Prüfpunkte dort aufbewahren; das Einrichtungsprotokoll mit den öffentlichen Signaturschlüsseln getrennt vom Server aufbewahren (Dokument 02). Die Adminfläche warnt bei einem Prüfpunkt älter als 26 Stunden und nach 35 Tagen ohne Prüfung vom zweiten Gerät.
 - Sicherheitsupdates der App innerhalb von 14 Tagen einspielen, kritische schneller; Betriebssystem, Docker und Firmware des Netzwerkspeichers monatlich aktualisieren.
 - Den Hauptversionswechsel von PostgreSQL ausführen, wenn die App davor warnt (spätestens 12 Monate vor Pflegeende); das alte Datenverzeichnis erst nach Bestätigung löschen.
 - Nur Port 80 und 443 freigeben, den Datenbank-Port nie; SSH nur mit Schlüssel; Heimserver möglichst nur über VPN erreichbar machen.
@@ -319,7 +321,7 @@ Acht Vorab-Tests gehören zu diesem Teil und laufen vor Baubeginn. Einordnung un
 
 | Vorab-Test | Frage | Fertig, wenn |
 |---|---|---|
-| Speicher- und Prozessormessung | Wie viel brauchen die Dienste wirklich, und hält das Sparprofil auf 2 GB? | Messwerte von drei Geräten (Mietserver mit 2 GB, Raspberry Pi 4 mit 4 GB, Mini-PC) liegen vor. Speicherlimits, Mindesthardware und App-Server sind daraus festgelegt. |
+| Speicher- und Prozessormessung | Wie viel brauchen die Dienste wirklich, und hält das Sparprofil auf 2 GB? | Messwerte von beiden Referenzgeräten (ARM64-Gerät mit 2 GB RAM und x86-64-Mini-PC, wie in 06 und 07 festgelegt) liegen vor. Speicherlimits, Mindesthardware und App-Server sind daraus festgelegt. |
 | Aufgaben und Zeitsteuerung | Trägt `django-tasks-db` mit Planer-Thread, auch bei Absturz mitten in einer Aufgabe? | Die Version ist festgeschrieben und der Wiederanlauf dokumentiert. Es ist entschieden, ob das Paket bleibt oder die eigene Jobtabelle kommt. |
 | Backup von Ende zu Ende | Funktioniert der Ablauf samt Nur-Anfügen-Ziel, und scheitert ein Löschversuch dort? | Die Wiederherstellung auf leerer Maschine gelingt nur mit Schlüsselpaket und externem Ziel. Dauer, Speicher und Zuwachs je Tag sind gemessen. |
 | Hauptversionswechsel 18 nach 19 | Läuft der Wechsel mit Rollen, Rechten, Triggern und Sortierung sauber, samt Rückweg? | Ein Skriptlauf besteht alle Prüfungen, der Rückweg funktioniert. Die offiziellen Image-Tags sind festgestellt. |

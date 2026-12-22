@@ -23,7 +23,7 @@ Die Stufen sind die Ausbaustufen aus `Features.md`: Stufe 1 enthält die Kernfun
 | Kontoauszug als CSV lesen | Eigenbau mit Importprofilen | 1, nur wenn die Testdateien es verlangen |
 | Zahlungsabgleich | Eigenbau, regelbasiert | 1 |
 | IBAN und Gläubiger-Identifikationsnummer prüfen | `python-stdnum` 2.2 | 1 |
-| Mandats- und Zahlungsauftragsmodell | Eigenbau, nur Datenmodell | 1 |
+| Mandats- und Zahlungsauftragsmodell | Eigenbau, nur Datenmodell | 2 |
 | SEPA-Dateien pain.001 und pain.008 erzeugen | `sepaxml` 2.7.0 hinter eigenem Adaptermodul | 2 |
 | Direkter Bankzugang über FinTS | `fints` 5.0.1 | 2 |
 | Rückfall für FinTS, Rechnungsprüfung, später EBICS | optionaler Java-Helfer: `hbci4j-core` 4.1.19, KoSIT-Validator 1.6.x, Mustang 2.27.0, `ebics-java-client` 2.2.1 | 2, nur bei Bedarf |
@@ -94,7 +94,7 @@ Die Sollstellung ist die regelmäßig erzeugte Forderung aus dem Mietvertrag, de
 
 ## SEPA
 
-SEPA-Dateien sind die XML-Aufträge an die Bank nach ISO 20022: pain.001 für Überweisungen, pain.008 für Lastschriften. Erzeugt werden sie erst in Stufe 2, weil `Features.md` Lastschrift und Zahlungsläufe dort führt. Schon in Stufe 1 wird das Mandats- und Zahlungsauftragsmodell angelegt: Mandatsreferenz, Unterschriftsdatum, Lastschriftart (CORE oder B2B), Sequenztyp (Angabe, ob die Lastschrift einmalig oder wiederkehrend ist) und Gläubiger-Identifikationsnummer. IBAN und Gläubiger-Identifikationsnummer prüft `python-stdnum` 2.2.
+SEPA-Dateien sind die XML-Aufträge an die Bank nach ISO 20022: pain.001 für Überweisungen, pain.008 für Lastschriften. Erzeugt werden sie erst in Stufe 2, weil `Features.md` Lastschrift und Zahlungsläufe dort führt. Erst in Stufe 2 wird das Mandats- und Zahlungsauftragsmodell angelegt, weil Dokument 01 das Mandat als bewusst nicht gebaut führt und kein Meilenstein der Stufe 1 es enthält; Stufe 1 hält nur Mandatsreferenz und Ende-zu-Ende-Kennung am Kontoumsatz. Vorgesehen sind dann: Mandatsreferenz, Unterschriftsdatum, Lastschriftart (CORE oder B2B), Sequenztyp (Angabe, ob die Lastschrift einmalig oder wiederkehrend ist) und Gläubiger-Identifikationsnummer. IBAN und Gläubiger-Identifikationsnummer prüft `python-stdnum` 2.2.
 
 Für die Dateien wird `sepaxml` 2.7.0 (MIT, 02.09.2025) [6] in den Formatständen pain.001.001.09 und pain.008.001.08 verwendet, gekapselt in einem eigenen Adaptermodul mit diesen Regeln:
 
@@ -243,7 +243,7 @@ DATEV ist die in Steuerkanzleien verbreitete Buchhaltungssoftware; der Buchungss
 | Objektbezug | Das Objekt geht als Kostenstelle mit. |
 | Später | Debitoren- und Kreditorenstammdaten, Belegbilder |
 
-Schon in Stufe 1 führt das Buchungsjournal je Buchung Soll- und Habenkonto, Belegnummer, Belegdatum, Buchungstext, ein Feld für den Steuerschlüssel und den Objektbezug, damit der Export später ohne Umbau möglich ist. Eine zertifizierte Bibliothek gibt es nicht, und DATEV prüft beim Hochladen nur den Kopf; deshalb zählt der Probeimport bei einer Steuerkanzlei. Verworfen wurden `pydatev` (nur auf GitHub, Pflegestand unklar), `fintech` (proprietär) und die Online-Schnittstellen von DATEV (Partnervertrag nötig).
+Schon in Stufe 1 führt das Buchungsjournal je Buchung mindestens zwei Zeilen mit Konto und vorzeichenbehaftetem Betrag (nach dem Muster eine Zeile gegen mehrere in Soll- und Habenkonto zerlegbar), Belegnummer, Belegdatum, Buchungstext, ein leeres, reserviertes Feld für den Steuerschlüssel an der Buchungszeile und den Objektbezug, damit der Export später ohne Umbau möglich ist. Eine zertifizierte Bibliothek gibt es nicht, und DATEV prüft beim Hochladen nur den Kopf; deshalb zählt der Probeimport bei einer Steuerkanzlei. Verworfen wurden `pydatev` (nur auf GitHub, Pflegestand unklar), `fintech` (proprietär) und die Online-Schnittstellen von DATEV (Partnervertrag nötig).
 
 ## CSV
 
@@ -297,7 +297,7 @@ Begründung: `NUMERIC` rechnet exakt, während die eingebaute Funktion `round` v
 |---|---|
 | Zeitstempel | in UTC (`timestamptz`); Anzeige und Tagesgrenze in `Europe/Berlin` |
 | Stichtage | reine Datumsfelder: Vertragsbeginn, Fälligkeit, Buchungs- und Wertstellungsdatum, Zugang. Das heutige Datum wird immer in Ortszeit bestimmt. |
-| Zeiträume | intern halboffen (Ende ausgeschlossen), in der Oberfläche inklusiv |
+| Zeiträume | zwei Datumsspalten mit einschließendem Ende, intern wie in der Oberfläche (Festlegung in Dokument 01); gezählt wird nur über das Wertobjekt Zeitraum |
 | Überschneidungen | Die Datenbank verhindert sie über Ausschluss-Constraints auf Datumsbereichen: zwei Mietverträge je Einheit, zwei Konditionen je Zeitraum, zwei Parameterwerte je Stichtag. |
 | Fristen | eigene kleine Funktion nach §§ 187 bis 193 BGB |
 | Werktage | `holidays` 0.111 (MIT, 15.12.2026) [22] je Bundesland des Objekts, ergänzt um eine Betreiber-Tabelle für örtliche Feiertage |

@@ -29,7 +29,7 @@ Die Versionsstände stammen aus der Websuche vom Dezember 2026 und werden vor de
 | Sprache | Python 3.14 | 3.15 läuft in der automatischen Prüfung mit. |
 | Framework | Django 6.1 für die Entwicklung, Version 1.0 auf Django 6.2 LTS | 6.2 wird für April 2027 erwartet und bekommt als Langzeitversion drei Jahre Sicherheitsupdates [9]. |
 | Datenbank | PostgreSQL 18 | Version 19 ist im November 2026 erschienen und wird von Anfang an mitgetestet [10]. Treiber ist psycopg 3 mit Verbindungspool. |
-| App-Server | Gunicorn | Ein Prozess mit vier Threads im Sparprofil, zwei Prozesse ab 2 GB RAM. Statische Dateien liefert WhiteNoise [11]. |
+| App-Server | Gunicorn | Ein Prozess mit vier Threads im Sparprofil (2 GB RAM), zwei Prozesse mit je vier Threads im Standardprofil ab 4 GB RAM. Statische Dateien liefert WhiteNoise [11]. |
 | Hintergrundaufgaben | Djangos Aufgaben-Schnittstelle mit `django-tasks-db` | Die Aufgaben liegen in der Datenbank. Kein Redis, kein Celery, kein Cron [12]. |
 | Oberfläche | Django-Templates mit htmx 2.x | Kein Build-Schritt, keine externen Schriften oder Dienste. Djangos Adminfläche dient nur Betreiberaufgaben. |
 | Anmeldung | `django-allauth` mit zweitem Faktor | TOTP und Passkeys, eigenes Nutzermodell, zweiter Faktor für alle internen Nutzer Pflicht [13]. |
@@ -42,7 +42,7 @@ Die Versionsstände stammen aus der Websuche vom Dezember 2026 und werden vor de
 | Auslieferung | Docker Compose | Dienste `db`, `web`, `worker`, wahlweise `caddy`; Migrationen laufen als getrennter Einmal-Lauf. |
 | Abhängigkeiten | `uv` mit Sperrdatei und Prüfsummen | Das Image wird nur aus der Sperrdatei gebaut. |
 
-Erst in Stufe 2 kommen dazu: `sepaxml` für SEPA-Dateien, `python-fints` für den direkten Bankzugang, `factur-x` für E-Rechnungen und ein Java-Hilfsprogramm für EBICS und die amtliche E-Rechnungs-Prüfung, das nur bei Bedarf startet.
+Erst in Stufe 2 kommen dazu: `sepaxml` für SEPA-Dateien, `python-fints` für den direkten Bankzugang, `factur-x` für E-Rechnungen und, nur wahlweise und frühestens im Paket Umsatzsteuer und Gewerbe, ein Java-Hilfsprogramm für die amtliche E-Rechnungs-Prüfung und als Rückfall für den Bankzugang, das nur bei Bedarf startet. EBICS wird in Stufe 1 und 2 nicht eingebaut. Mit dem Java-Helfer stiege das Minimum auf geschätzt 4 GB RAM.
 
 ## Umsetzung der Vorgaben
 
@@ -64,7 +64,7 @@ Echte Post-Quanten-Verfahren setzt der Plan bei der Verbindung ein (TLS mit X255
 
 ### Änderungshistorie
 
-Auslöser in der Datenbank protokollieren jedes Anlegen, Ändern und Löschen mit Zustand vorher und nachher, auch bei Massenänderungen und direkten Datenbankzugriffen. Ohne angemeldeten Nutzer bricht jeder Schreibvorgang des Programms ab. Die Adminfläche zeigt den Verlauf je Nutzer, Objekt und Zeitraum.
+Auslöser in der Datenbank protokollieren jedes Anlegen, Ändern und Löschen mit Zustand vorher und nachher, auch bei Massenänderungen und direkten Datenbankzugriffen. Ohne die Angabe, wer handelt (Nutzer oder benannter Systemauftrag), bricht jeder Schreibvorgang des Programms ab. Die Adminfläche zeigt den Verlauf je Nutzer, Objekt und Zeitraum.
 
 ### Revisionssichere Speicherung und Backups
 

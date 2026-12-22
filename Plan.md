@@ -35,13 +35,13 @@ Der Plan ist das Ergebnis einer Planungsrunde mit fünf Fachplanern und einem Pl
 - **Buchungen sind ab dem Speichern unveränderbar.** Korrigiert wird per Storno. Davor liegt eine frei bearbeitbare Vorerfassung.
 - **Ein Vertragsmodell für alle Vertragsarten:** Wohnraum, Untermiete mit Bezug zum Hauptmietvertrag, Garage und Stellplatz als eigener Vertrag oder als Bestandteil des Wohnungsmietvertrags.
 - **Rechtsparameter als Daten mit Gültigkeitszeitraum**, nicht im Programmcode: Fristen, Kappungsgrenzen, Zinssätze, CO2-Stufen, Indexwerte.
-- **Mandant und Buchungskreis stehen ab der ersten Datenbankversion in allen Tabellen**, auch wenn Stufe 1 je genau einen anlegt.
+- **Der Mandant steht ab der ersten Datenbankversion in allen Fachtabellen, der Buchungskreis in allen Finanztabellen**, auch wenn Stufe 1 je genau einen anlegt.
 
 ### Sicherheit
 
 - **Passwörter:** Argon2id mit eigenem Salt je Passwort und einem geheimen Zusatzschlüssel außerhalb der Datenbank. Deine Zustimmung dazu steht noch aus.
 - **Zweiter Faktor für alle internen Nutzer Pflicht**, mit Passkeys als empfohlenem Verfahren und Einmalcodes als Rückfall.
-- **Änderungshistorie in der Datenbank selbst:** Auslöser schreiben jede Änderung in ein Journal, das das Programm lesen, aber nicht ändern kann. Ohne angemeldeten Nutzer bricht jeder Schreibvorgang ab. Das ist ein Eigenbau, weil keine der vier geprüften Bibliotheken genügt.
+- **Änderungshistorie in der Datenbank selbst:** Auslöser schreiben jede Änderung in ein Journal, das das Programm lesen, aber nicht ändern kann. Ohne Kontext, also ohne die Angabe, wer handelt (angemeldeter Nutzer, benannter Systemauftrag des Hintergrunddienstes oder der Akteur „Anmeldung“), bricht jeder Schreibvorgang des Programms ab; Migrationen unter der Eigentümerrolle sind erlaubt und werden gekennzeichnet. Das ist ein Eigenbau, weil keine der vier geprüften Bibliotheken genügt.
 - **Prüfkette mit signierten Prüfpunkten**, die das Gerät verlassen. Ein Prüfprogramm auf einem zweiten Gerät erkennt nachträgliche Änderungen.
 - **Zugesagt wird Erkennung, nicht Verhinderung.** Wer vollen Zugriff auf den Server hat, kann die Historie fälschen; das fällt nur auf, wenn Prüfpunkte vorher ausgelagert wurden.
 
@@ -78,7 +78,7 @@ Die ersten vier Meilensteine bauen die Plattform. Das ist nach Schätzung grob e
 | M16 | Eigene Heizkostenberechnung | groß | Heizkostenabrechnung |
 | M17 | Auslieferung 1.0 | groß | Self-Hosted-Betrieb mit geringem Ressourcenbedarf |
 
-Alle 46 Funktionen aus Stufe 1 und den Plattformvorgaben sind genau einem Meilenstein zugeordnet. Drei Zwischenstände arbeiten mit echten Daten: die Plattform-Abnahme nach M4, ein Pilotstand für die Mietenbuchhaltung nach M11 und einer für die Betriebskostenabrechnung nach M14.
+Alle 46 Funktionen aus Stufe 1 und den Plattformvorgaben sind genau einem Meilenstein zugeordnet. Drei Zwischenstände werden eigens abgenommen: die Plattform-Abnahme nach M4 (mit Testdaten, noch ohne Fachfunktionen), ein Pilotstand mit echten Daten für die Mietenbuchhaltung nach M11 und einer für die Betriebskostenabrechnung nach M14.
 
 Bei mehreren Funktionen schneidet der Plan Stufe 1 enger, als der Name in `Features.md` vermuten lässt:
 
@@ -126,4 +126,4 @@ Zwölf Vorab-Tests prüfen die Annahmen des Plans mit Wegwerf-Prototypen, deren 
 - Nichts wurde gebaut, ausgeführt oder gemessen. Alle Angaben zu Arbeitsspeicher, Laufzeit und Umfang sind Schätzungen.
 - Rechtsregeln stammen aus der Recherche und sind nicht am Gesetzestext geprüft.
 - Versionsstände stammen aus dem Dezember 2026 und werden vor dem Baubeginn geprüft.
-- Die sieben Plandokumente wurden von Agenten geschrieben und automatisch auf Quellen, Verweise und Form geprüft.
+- Die sieben Plandokumente wurden von Agenten geschrieben, automatisch auf Quellen, Verweise und Form geprüft und von drei Prüfern gegengelesen. Deren 54 Befunde sind eingearbeitet; die geänderten Stellen wurden nicht noch einmal gegengelesen.

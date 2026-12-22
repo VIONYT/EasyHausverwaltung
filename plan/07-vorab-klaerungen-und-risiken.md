@@ -31,7 +31,7 @@ Die Punkte sind nach Dringlichkeit geordnet; die Meilensteine M1 bis M17 stehen 
    - Empfehlung: Alle Aufträge vor M1 erteilen, die Kanzlei zuerst. Die Aufträge stehen im Abschnitt zu den Fachleuten.
    - Folge bei anderer Entscheidung: Ohne Kanzleitexte liefert M7 nur die Technik, und die drei Funktionen zur Vertragserstellung bleiben in `Features.md` auf dem Status „nicht vollständig fertiggestellt“. Ohne steuerliche Abnahme lässt sich ein falsches Buchungsschema nach M8 nur über Storno und Migration korrigieren.
 5. **Statusregel und Schnittlinien von Stufe 1.** Darf eine Funktion in `Features.md` als fertiggestellt gelten, wenn der im Meilenstein beschriebene Umfang von Stufe 1 abgenommen ist und der Rest als eigene, noch nicht begonnene Zeile abgespalten wird?
-   - Empfehlung: Ja. Die Planung schneidet so: Bank nur als Dateiimport, E-Rechnung nur unverändert archivieren, SEPA-Dateien erst in Stufe 2, Versand nur als Druck und Brief, Berichte als PDF und CSV, Import nur aus CSV, Upload nur über den Browser, zweiter Faktor als Pflicht für alle internen Nutzer.
+   - Empfehlung: Ja. Die Planung schneidet so: Bank nur als Dateiimport, E-Rechnung nur unverändert archivieren, SEPA-Dateien erst in Stufe 2, Versand nur als Druck und Brief, Berichte als PDF und CSV und ohne Berichte an fremde Eigentümer, Import nur aus CSV, Vertragserstellung ohne Gewerbe- und Zeitmietverträge, Upload nur über den Browser, zweiter Faktor als Pflicht für alle internen Nutzer.
    - Folge bei anderer Entscheidung: Ohne die Regel bleiben unter anderem Bank, Versand, Berichte und Import dauerhaft unvollständig, und die Abnahmekriterien der Meilensteine sind nicht eindeutig. Ein direkter Bankabruf schon in Version 1.0 verschiebt die Auslieferung deutlich und braucht die Registrierung bei der Deutschen Kreditwirtschaft.
 6. **Pilotumfeld.** Wer ist der erste Pilotnutzer, mit welchen Banken, Messdiensten und in welchem Bundesland, und stellt er anonymisierte Kontoauszüge und Abrechnungen bereit?
    - Empfehlung: Mindestens ein Pilotnutzer sagt vor M1 zu, am besten der Auftraggeber mit eigenen Objekten. Zu bestätigen sind auch die Annahmen Einzelentwickler und Größe der Installationen.
@@ -72,7 +72,7 @@ Die Punkte sind nach Dringlichkeit geordnet; die Meilensteine M1 bis M17 stehen 
 
 ### Vor den Fachmeilensteinen M7, M8 und M13
 
-16. **Buchungsgrundsätze.** Ist akzeptiert, dass jede Buchung mit dem Buchen festgeschrieben ist, Korrekturen nur per Storno laufen, davor eine frei bearbeitbare Vorerfassung liegt und Privatvermieter den Kontenplan nie sehen, und darf eine abgeschlossene Periode mit Begründung wieder geöffnet werden?
+16. **Buchungsgrundsätze.** Ist akzeptiert, dass jede Buchung mit dem Buchen festgeschrieben ist, Korrekturen nur per Storno laufen, davor eine frei bearbeitbare Vorerfassung liegt, der Zahlungsabgleich eindeutige Zahlungen ohne Rückfrage bucht und Privatvermieter den Kontenplan nie sehen, und darf eine abgeschlossene Periode mit Begründung wieder geöffnet werden?
     - Empfehlung: Ja. Eine Wiederöffnung ist ein anfügendes Ereignis mit Grund; ob sich die Kontenplan-Vorlage an die Standardkontenrahmen SKR 03 und SKR 04 anlehnt, klärt die Steuerberatung.
     - Folge bei anderer Entscheidung: Bis zur Festschreibung änderbare Buchungen brauchen einen zweiten Codepfad und ein Änderungsrecht der Laufzeitrolle am Journal. Die Aussage zur Unveränderbarkeit wird damit schwächer.
 17. **Rechenregeln der Abrechnung.** Gelten tatsächliche Kalendertage für anteilige Mieten und Zeitanteile und tatsächlich gezahlte Vorauszahlungen in der Abrechnung, und welche Rückfallregeln greifen ohne Zwischenablesung und ohne Zahlungsdatum einer Rechnung?
@@ -80,7 +80,7 @@ Die Punkte sind nach Dringlichkeit geordnet; die Meilensteine M1 bis M17 stehen 
     - Folge bei anderer Entscheidung: Ein 30-Tage-Monat oder Sollbeträge ändern die Referenzfälle, gegen die M8 und M13 abgenommen werden. Ohne Entscheidung verzögert sich die Abnahme beider Meilensteine.
 18. **Fachliche Vereinfachungen in Stufe 1.** Genügen reiner Text mit Absätzen in Vorlagen, der Hauptmietvertrag bei Untermiete als Stammdatum ohne Verbindlichkeit, ein Warnhinweis statt Umsatzsteuer bei Stellplatzvermietung an Dritte und die Abschreibung als von Hand gepflegter Jahresbetrag in der Anlage-V-Auswertung, und ab welchem Veranlagungsjahr wird diese gebraucht?
     - Empfehlung: Ja zu allen vier Vereinfachungen. Das erste Veranlagungsjahr nennt der Auftraggeber.
-    - Folge bei anderer Entscheidung: Jede Erweiterung ist zusätzlicher Umfang in M6, M7 oder M12. Ein Umsatzsteuerausweis vor Stufe 2 zieht Steuerschlüssel an Kondition, Buchungszeile und Rechnungsposition vor.
+    - Folge bei anderer Entscheidung: Jede Erweiterung ist zusätzlicher Umfang in M6, M7 oder M12. Ein Umsatzsteuerausweis vor Stufe 2 zieht die Steuerrechnung an Kondition, Buchungszeile und Rechnungsposition vor; in Stufe 1 ist an der Buchungszeile nur ein leeres Feld für den Steuerschlüssel reserviert.
 
 ### Vor Version 1.0
 
@@ -186,11 +186,11 @@ Die Software warnt, erinnert und prüft, aber sie kann diese Schritte nicht selb
 Sicherung und Schlüssel:
 
 - Datenträger verschlüsseln, einschließlich Docker-Volumes und lokalem Backup-Datenträger; die Feldverschlüsselung ersetzt das nicht.
-- Schlüsselpaket und Notfallblatt an zwei Orten außerhalb des Servers verwahren, nach jedem Schlüsselwechsel mit `hv keys export` neu exportieren und die Kopie auf dem Server löschen.
+- Das ausgedruckte Notfallblatt unter Verschluss und die Schlüsselpaket-Datei an einem zweiten Ort außerhalb des Servers verwahren (das Blatt trägt die Passphrase und öffnet allein alle Schlüssel), nach jedem Schlüsselwechsel mit `hv keys export` neu exportieren und die Kopie auf dem Server löschen.
 - Ein externes Nur-Anfügen-Ziel auf einem zweiten Gerät einrichten und erreichbar halten, möglichst an einem anderen Ort; ersatzweise Wechselplatten wöchentlich tauschen und außer Haus lagern. Das Backup-Gerät selbst pflegen und dessen Alarm-Mails lesen.
 - Mindestens monatlich die Prüfung vom zweiten Gerät ausführen, das Ergebnis eintragen und ältere Prüfpunkte dort aufbewahren. Das Einrichtungsprotokoll mit den öffentlichen Signaturschlüsseln getrennt vom Server aufbewahren.
 - Einmal im Jahr eine vollständige Wiederherstellung auf einem anderen Gerät üben, nur mit Schlüsselpaket und externem Backup.
-- Nach einer Wiederherstellung oder einem Datenbank-Upgrade die automatische Vollprüfung abwarten und bei Fehlern nicht weiterarbeiten; nach dem Rückspielen eines älteren Stands den Löschlauf erneut ausführen.
+- Nach einer Wiederherstellung oder einem Datenbank-Upgrade die automatische Vollprüfung abwarten und bei Fehlern nicht weiterarbeiten; nach dem Rückspielen eines älteren Stands den neu erzeugten Löschvorschlag prüfen und bestätigen.
 
 Betrieb des Servers:
 

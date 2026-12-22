@@ -7,7 +7,7 @@ Teil des Umsetzungsplans, Übersicht in [Plan.md](../Plan.md). Stand: 22.12.2026
 - Die Datenbank selbst schreibt jede Änderung an Fach- und Anmeldedaten in ein Journal, in derselben Transaktion wie die Änderung. Die Anwendung darf das Journal lesen, aber weder ändern noch löschen.
 - Eine Prüfkette verbindet alle Einträge über Prüfsummen. Signierte Prüfpunkte verlassen den Server, und ein Prüfprogramm auf einem zweiten Gerät erkennt, ob ein früherer Stand nachträglich verändert wurde.
 - Löschung nach Fristablauf entfernt Inhalte, ohne die Kette zu brechen. Vorzeitiges oder unprotokolliertes Löschen meldet die Prüfung.
-- Buchungen und archivierte Dokumente sind für die Anwendung unveränderbar, weil ihr in der Datenbank das Änderungsrecht fehlt. Eine Korrektur ist ein Storno oder eine neue Version.
+- Buchungen und die Datenbankzeilen archivierter Dokumente kann die Anwendung nicht ändern, weil ihr in der Datenbank das Änderungsrecht fehlt. Die Dateien selbst kann der Anwendungsprozess überschreiben oder löschen; das verhindert die Software nicht, sie erkennt es im Prüflauf, und ein Löschereignis vor Fristende zählt dort als Fehler. Eine Korrektur ist ein Storno oder eine neue Version.
 - Zugesagt wird die Erkennung von Manipulation, nicht ihre Verhinderung. Wer Root-Rechte auf dem Server oder Superuser-Rechte in der Datenbank hat, kann die Historie fälschen; das fällt nur auf, wenn Prüfpunkte vorher ausgelagert wurden.
 - Der Kern ist ein sicherheitskritischer Eigenbau mit dem einheitlichen Namen `protokoll` für Django-App und Datenbankschema, weil keine der vier geprüften Bibliotheken genügt. Er muss vor den Fachfunktionen entstehen. Schätzung: 400 bis 600 Zeilen Datenbankcode, 1200 bis 1800 Zeilen Python und mindestens ebenso viel Testcode.
 
@@ -27,8 +27,8 @@ Der Trigger sitzt unterhalb der Anwendung. Er erfasst damit auch Änderungen, di
 | Zugesagt | Nicht zugesagt |
 |---|---|
 | Jede Änderung der Anwendung erzeugt einen Journaleintrag, auch bei Massenänderungen, direktem SQL und Importen. | Lesezugriffe werden nicht vollständig protokolliert, sondern nur nach Kategorie. |
-| Die Anwendung und ein Angreifer, der sie übernimmt, können Einträge nicht ändern oder löschen. | Ein Root-Nutzer des Servers oder ein Datenbank-Superuser kann Trigger abschalten und die Kette neu berechnen. |
-| Manipulation an Journal, Buchungen und Dokumenten wird erkannt, sofern Prüfpunkte den Server verlassen haben. | Die Datenbank stellt nicht selbst fest, welcher Mensch handelt. Die Zuordnung zum Nutzer liefert die Anwendung. |
+| Die Anwendung und ein Angreifer, der sie übernimmt, können Einträge nicht ändern oder löschen. Einzige Ausnahme ist der protokollierte Löschlauf: nach Ablauf der Mindestfrist, in den Klassen „vorzeitig löschbar“ auch davor. | Ein Root-Nutzer des Servers oder ein Datenbank-Superuser kann Trigger abschalten und die Kette neu berechnen. |
+| Manipulation an Journal, Buchungen und archivierten Dokumenten wird erkannt, sofern Prüfpunkte den Server verlassen haben. Für Buchungen und andere Fachzeilen gilt das erst mit der Vollprüfung (Prüfstufe B), die den Tabelleninhalt mit dem Journal abgleicht. | Die Datenbank stellt nicht selbst fest, welcher Mensch handelt. Die Zuordnung zum Nutzer liefert die Anwendung. |
 | Vorzeitiges Löschen von Inhalten fällt bei der Prüfung auf. | Die Software ist nicht „GoBD-zertifiziert“, „unveränderbar“ oder „fälschungssicher“. GoBD sind die Grundsätze der Finanzverwaltung zur ordnungsmäßigen Führung und Aufbewahrung von Büchern und Unterlagen in elektronischer Form. |
 
 ## Erfassungsschicht: Eigenbau statt Bibliothek
@@ -44,7 +44,7 @@ Der Kern besteht aus der Django-App `protokoll` und aus Datenbankfunktionen in P
 
 ## Aufbau des Journals
 
-Jeder Journaleintrag besteht aus drei Zeilen in drei Tabellen mit demselben Schlüssel aus `kette_id` und `seq`, der laufenden Nummer. Die Trennung erlaubt es, Inhalte nach Fristablauf zu löschen, ohne die Kette anzufassen. Die Kette allein enthält keine Personendaten und darf deshalb den Server verlassen.
+Jeder Journaleintrag besteht aus drei Zeilen in drei Tabellen mit demselben Schlüssel aus `kette_id` und `seq`, der laufenden Nummer. Die Trennung erlaubt es, Inhalte nach Fristablauf zu löschen, ohne die Kette anzufassen. Die Kette allein enthält nur gesalzene Prüfsummen und Nummern, keine lesbaren Inhalte. Solange Kopf, Nutzlast und Salz auf dem Server liegen, sind diese Prüfsummen für den Betreiber einem Eintrag zuordenbar und damit allenfalls pseudonym; ob sie außerhalb des Servers als personenbezogen gelten, klärt die Datenschutzberatung, bevor Kettensegmente an Dritte gehen.
 
 | Tabelle im Schema `protokoll` | Inhalt | Lebensdauer |
 |---|---|---|
@@ -103,12 +103,12 @@ Verworfen wurden sitzungsweites Setzen (der Kontext würde über den Verbindungs
 | Anmelderolle ist Mitglied von `hv_laufzeit`, Quelle fehlt oder ist ungültig | Abbruch |
 | Quelle `web` ohne Akteur | Abbruch, außer auf einer kurzen Liste von Tabellen für anonyme Abläufe wie Anmeldung und Passwort-Rücksetzung |
 | Quelle `worker` | Akteur ist der auslösende Nutzer oder ein benannter Systemakteur mit Auftragsname |
-| Quelle `cli` | Nur über einen Unterbefehl der Anwendung, der einen benannten Nutzer und einen Grund verlangt und den Eingriff protokolliert. Eine bloße Datenbankkonsole der Laufzeitrolle kann nicht schreiben. |
+| Quelle `cli` | Nur über einen Unterbefehl der Anwendung, der einen benannten Nutzer und einen Grund verlangt und den Eingriff protokolliert. Eine Datenbankkonsole der Laufzeitrolle kann nur schreiben, wenn sie den Kontext von Hand setzt; das kann jeder, der das Passwort von `hv_app` kennt, auch mit frei gewähltem Akteur und frei gewählter Quelle. Die Regel schützt vor versehentlichem Schreiben ohne Kontext, nicht vor absichtlichem. |
 | `hv_owner` oder Superuser ohne Kontext | Erlaubt. Der Eintrag erhält die Quelle `migration` (erkannt am Anwendungsnamen des Migrationslaufs) oder `db-direkt`. |
 
 Datenbankrolle und Anwendungsname zeichnet der Trigger unabhängig vom Kontext auf. Berechtigungsentscheidungen stützen sich nie auf Kontextwerte, sondern nur auf die Anmelderolle (`session_user`) und ihre Rollenmitgliedschaft; der Kontext dient ausschließlich der Zuordnung.
 
-Der Verbindungspool von psycopg 3 in Django (Option `pool`, verlangt `CONN_MAX_AGE = 0`) ist zulässig, weil der Kontext nur für die Transaktion gilt [8]. Ein automatischer Test verbietet sitzungsweites `SET` und `set_config` mit `is_local = false` im Anwendungscode. Hintergrundaufgaben laufen über `django-tasks-db`. Jede Aufgabe öffnet den Kontext selbst, und die Kennung des auslösenden Nutzers reist als Aufgabenargument mit. Massenläufe schließen in Blöcken von etwa 500 bis 1000 Zeilen ab, jeder Block mit eigenem Kontext. Langsame Arbeit wie PDF-Erzeugung, Netzwerkzugriffe und die Passwortprüfung mit Argon2id findet nie innerhalb einer Schreibtransaktion statt. Als Zeitlimits gelten `lock_timeout` 10 Sekunden, `idle_in_transaction_session_timeout` 60 Sekunden und `statement_timeout` 30 Sekunden im Dienst `web` sowie 10 Minuten im Dienst `worker`.
+Der Verbindungspool von psycopg 3 in Django (Option `pool`, verlangt `CONN_MAX_AGE = 0`) ist zulässig, weil der Kontext nur für die Transaktion gilt [8]. Ein automatischer Test verbietet sitzungsweites `SET` und `set_config` mit `is_local = false` im Anwendungscode. Hintergrundaufgaben laufen über `django-tasks-db`. Jede Aufgabe öffnet den Kontext selbst, und die Kennung des auslösenden Nutzers reist als Aufgabenargument mit. Massenläufe schließen in Blöcken von etwa 500 bis 1000 Zeilen ab, jeder Block mit eigenem Kontext. Langsame Arbeit wie PDF-Erzeugung und Netzwerkzugriffe findet nie innerhalb einer Schreibtransaktion statt. Für Argon2id gilt: Alle Endpunkte, die ein Passwort prüfen oder setzen (Anmeldung, erneute Anmeldung, Passwort ändern, Passwort setzen über Einrichtungs- oder Rücksetzlink), nehmen die Kettensperre nicht früh, sondern erst im Trigger nach der Hash-Berechnung; sonst hielte eine Anfrage die Sperre für die Dauer des Hashs und der Wartezeit am Semaphor. Als Zeitlimits gelten `lock_timeout` 10 Sekunden, `idle_in_transaction_session_timeout` 60 Sekunden und `statement_timeout` 30 Sekunden im Dienst `web` sowie 10 Minuten im Dienst `worker`.
 
 ## Rollentrennung
 
@@ -127,7 +127,7 @@ Die Gruppenrolle erlaubt später weitere Anmelderollen, etwa für ein Portal, oh
 3. `migrate` läuft als `hv_owner`: Migrationen, `protokoll_abgleich`, Selbsttest.
 4. `web` und `worker` starten als `hv_app`.
 
-Das Geheimnis von `hv_owner` ist nur in `migrate` eingehängt, das des Superusers nur in `db` und `db-pflege`. Im Selbsttest verweigert `migrate` die Arbeit als Laufzeitrolle, und `web` und `worker` verweigern den Start, wenn ihre Rolle etwas besitzt oder Eigentümerrechte hat. Ein übernommener Web-Prozess findet damit keine Zugangsdaten, mit denen er das Journal ändern könnte. `db-pflege` muss auch vor einer Wiederherstellung laufen, weil `pg_dump` keine Rollen enthält; zurückgespielt wird nur in eine leere Datenbank.
+Das Geheimnis von `hv_owner` ist nur in `migrate` eingehängt, das des Superusers nur in `db` und `db-pflege`. Im Selbsttest verweigert `migrate` die Arbeit als Laufzeitrolle, und `web` und `worker` verweigern den Start, wenn ihre Rolle etwas besitzt oder Eigentümerrechte hat. Ein übernommener Web-Prozess findet damit keine Zugangsdaten, mit denen er das Journal ändern könnte. `db-pflege` muss auch vor einer Wiederherstellung laufen, weil `pg_dump` keine Rollen enthält; zurückgespielt wird nur in eine leere Datenbank. In diesem Fall legt `db-pflege` zunächst nur Rollen und Datenbank an; den Event-Trigger legt es erst nach `pg_restore` an oder schaltet ihn erst dann ein, weil er sonst bei jedem Schemabefehl der Wiederherstellung in die Kette schriebe, die gerade zurückgespielt wird. Der Event-Trigger-Eintrag des Abzugs wird beim Zurückspielen ausgelassen, auch im Wiederherstellungstest unter `hv_restoretest`.
 
 | Tabellenart | Rechte von `hv_laufzeit` |
 |---|---|
@@ -165,12 +165,12 @@ Der Prüfer verarbeitet damit nur gespeicherte Bytes und muss die JSON-Ausgabe v
 
 Löschen heißt im Journal: Kopfzeile, Nutzlastzeile oder beide werden samt Salz entfernt, das Kettenglied bleibt. Ohne Salz lässt sich aus der verbleibenden Prüfsumme auch ein kurzer Inhalt nicht erraten. Ob die verbleibende Prüfsumme rechtlich als gelöscht gilt, ist nicht abschließend geklärt. Löschen darf nur die Redaktionsfunktion, und sie prüft die Fristen selbst:
 
-1. Jede Tabelle hat eine Aufbewahrungsklasse mit Mindestfrist und dem Kennzeichen „harte Frist“.
+1. Jede Tabelle hat eine Aufbewahrungsklasse mit Mindestfrist und den Kennzeichen „harte Frist“ und „vorzeitig löschbar“.
 2. Bei harter Frist (Buchungen, Belege) lehnt die Funktion ab, solange das Ende des Kalenderjahres des Eintrags zuzüglich der Frist nicht erreicht ist.
-3. Bei Klassen ohne harte Frist (Interessenten, Stammdaten nach Vertragsende) löscht sie nur innerhalb eines vorher eröffneten, protokollierten Löschlaufs.
+3. Auch bei Klassen ohne harte Frist prüft die Funktion die Mindestfrist der Klasse selbst und löscht nur innerhalb eines vorher eröffneten, protokollierten Löschlaufs. Vor Ablauf der Mindestfrist entfernt sie Inhalte nur in Klassen, die in der Klassentabelle als „vorzeitig löschbar“ gekennzeichnet sind (Interessenten und Stammdaten nach Vertragsende, für Löschanträge); `SYSTEM`, `ZUGRIFF` und `BRIEF` gehören nie dazu. Die Grenze bleibt: In den vorzeitig löschbaren Klassen kann ein übernommener Anwendungsprozess einen Löschlauf eröffnen und Inhalte entfernen; das steht dann als Löschlauf in der Kette.
 4. Jeder Lauf schreibt Löschpositionen (Nummer und Lauf) und einen Journaleintrag mit Klasse, Stichtag, Anzahl und Prüfsumme über die Positionsliste.
 
-Die Kettenprüfung wendet danach eine einfache Regel an. Für jedes Kettenglied gilt entweder „Kopf und Nutzlast vorhanden und Prüfsumme stimmt“ oder „Löschposition vorhanden, der Lauf steht in der Kette, die Prüfsumme der Positionsliste stimmt und die Frist war erfüllt“. Alles andere meldet sie als „vorzeitig oder unprotokolliert gelöscht“. Während einer laufenden Frist werden Daten gesperrt statt gelöscht. Verworfen wurde das Löschen durch Vernichten eines Schlüssels je Person, weil es eine Schlüsselverwaltung verlangt und seine Anerkennung offen ist.
+Die Kettenprüfung wendet danach eine einfache Regel an. Für jedes Kettenglied gilt entweder „Kopf und Nutzlast vorhanden und Prüfsumme stimmt“ oder „Löschposition vorhanden, der Lauf steht in der Kette, die Prüfsumme der Positionsliste stimmt und die Frist war erfüllt oder die Klasse ist vorzeitig löschbar“. Alles andere meldet sie als „vorzeitig oder unprotokolliert gelöscht“. Während einer laufenden Frist werden Daten gesperrt statt gelöscht. Verworfen wurde das Löschen durch Vernichten eines Schlüssels je Person, weil es eine Schlüsselverwaltung verlangt und seine Anerkennung offen ist.
 
 ## Zugriffsprotokoll
 
@@ -197,14 +197,14 @@ Ein Prüfpunkt ist eine kleine Textdatei mit festen Zeilen: Formatversion, Insta
 
 Signaturen schützen die ausgelagerten Kopien, nicht gegen Root auf dem Server. Erkennung entsteht erst beim Vergleich mit einem älteren Prüfpunkt, den der Server nicht mehr ändern kann. Das Fenster für eine unbemerkte Umschreibung ist der Abstand zwischen zwei ausgelagerten Prüfpunkten. Jeder Prüfpunkt verlässt den Server deshalb auf bis zu drei Wegen:
 
-1. In jedes Backup, zusammen mit dem Kettensegment. Das ist der Export der personenfreien Tabelle `kette` seit dem letzten Prüfpunkt als unveränderliche Datei.
+1. In jedes Backup, zusammen mit den Kettensegmenten. Ein Segment ist der Export der Tabelle `kette` seit dem letzten Prüfpunkt als Datei, die nach dem Schreiben nicht mehr geändert wird. Alle Segmente bleiben in einem eigenen Verzeichnis neben der Dokumentenablage liegen, das nie geleert wird, und jedes Backup sichert sie vollständig mit; sonst gingen beim Ausdünnen der Backups (Dokument 04, Abschnitt 7) Segmente verloren, und Prüfstufe A könnte die Kette nicht lückenlos fortsetzen. Dokument 04 nimmt den Export als Schritt in den Backup-Ablauf auf.
 2. Per E-Mail an eine einstellbare Adresse, wöchentlich als Sammelmail und sofort bei Fehlern.
 3. Optional mit einem Zeitstempel nach RFC 3161, dem Standard für Zeitstempel eines externen Dienstes.
 
 | Prüfstufe | Voraussetzung | Was geprüft wird |
 |---|---|---|
-| A | Zweites Gerät ohne Datenbank; eigenständiges Prüfskript in einer Datei (Python mit `cryptography` oder nur OpenSSL-Kommandozeile) | Signaturen, Fortsetzung der Kette über alle Segmente und vor allem, dass früher gesehene Prüfpunkte im aktuellen Stand unverändert enthalten sind |
-| B | Wiederherstellungstest mit Datenbank, auch auf dem zweiten Gerät mit dem Anwendungsimage | Zusätzlich Prüfsummen von Kopf und Nutzlast, Löschregeln, Schema-Fingerabdruck und Dokument-Prüfsummen |
+| A | Zweites Gerät ohne Datenbank; eigenständiges Prüfskript in einer Datei (Python mit `cryptography` oder nur OpenSSL-Kommandozeile) | Signaturen, Fortsetzung der Kette über alle Segmente und vor allem, dass früher gesehene Prüfpunkte im aktuellen Stand unverändert enthalten sind. Nach `hv restore` oder `hv rollback` gilt das für Prüfpunkte aus der Zeit nach dem zurückgespielten Stand nicht mehr; der Lauf schreibt deshalb ein signiertes Ereignis „Wiederherstellung“ mit Nummer und Prüfsumme des zurückgespielten Kettenkopfs, und das Prüfskript meldet die Abzweigung gesondert als „Wiederherstellung, vom Betreiber zu bestätigen“ |
+| B | Wiederherstellungstest mit Datenbank, auch auf dem zweiten Gerät mit dem Anwendungsimage | Zusätzlich Prüfsummen von Kopf und Nutzlast, Löschregeln, Schema-Fingerabdruck und Dokument-Prüfsummen. Dazu der Abgleich des aktuellen Tabelleninhalts mit dem letzten Journalstand je Zeile, bei Nur-Anfüge-Tabellen mit dem Einfüge-Eintrag, soweit das Journal den Inhalt führt. Nur dieser Abgleich erkennt eine Zeile, die bei abgeschaltetem Trigger geändert wurde. |
 
 Das zweite Gerät führt eine eigene Sammlung gesehener Prüfpunkte und die bei der Einrichtung festgehaltenen öffentlichen Schlüssel. Der Betreiber trägt das Ergebnis der Prüfung als Ereignis ein; nach 35 Tagen ohne Eintrag warnt die Adminfläche. Solange kein externes Ziel eingerichtet ist, das nur Anfügen erlaubt, zeigt sie eine Dauerwarnung. Verworfen wurden die Prüfung nur auf dem Server gegen dort liegende Prüfpunkte und ein öffentliches Transparenzprotokoll (Datenabfluss, Betriebsaufwand).
 
@@ -219,7 +219,7 @@ Unveränderbarkeit entsteht über Rechte statt über Zustandslogik. Ein fehlende
 - Die Buchungsnummer ist lückenlos je Buchungskreis und Jahr. Der Trigger vergibt sie unter der ohnehin gehaltenen Kettensperre.
 - Ein Trigger lehnt Buchungen in abgeschlossene Perioden ab. Abschluss und eine eventuelle Wiederöffnung sind anfügende Ereignisse mit Grund.
 - Ausgleich offener Posten, Belegverknüpfung und Löschvermerke sind eigene Nur-Anfüge-Tabellen, keine änderbaren Spalten an der Buchung.
-- Die Anwendung erinnert, wenn Vorerfassungen älter als 10 Tage sind oder eine Periode am Ende des Folgemonats noch offen ist. Sie bucht nie automatisch.
+- Die Anwendung erinnert, wenn Vorerfassungen älter als 10 Tage sind oder eine Periode am Ende des Folgemonats noch offen ist. Vorerfassungen bucht sie nie von selbst.
 - Versandte Abrechnungen, Mahnungen und erzeugte Verträge werden beim Versand festgeschrieben. Eine Korrektur ist eine neue Version.
 
 Die GoBD nennen Festschreibung, Sperren, Löschmerker und Protokollierung als Mittel der Software und verlangen zeitnahes Buchen [14]. „Bis zum Ablauf des Folgemonats“ ist die verbreitete, aber umstrittene Auslegung aus Sekundärquellen [15]. Verworfen wurden eine Statusspalte „festgeschrieben“ mit Trigger (mehr Logik, Änderungsrecht nötig) und der Schutz über `django-pgtrigger` (abschaltbar).
@@ -233,7 +233,7 @@ Die GoBD nennen Festschreibung, Sperren, Löschmerker und Protokollierung als Mi
 | Neue Fassung | Neue Datei und neue Versionszeile. Eine Löschung ist ein eigenes anfügendes Ereignis. |
 | Verankerung | Das Einfügen läuft durch den Zeilentrigger, die Prüfsumme jedes Dokuments steht damit in der Kette. Zusätzlich geht eine Wurzel-Prüfsumme über das sortierte Manifest in jeden Prüfpunkt. |
 | Abruf | Nur über eine View mit Rechteprüfung und Zugriffsereignis |
-| Prüflauf | Rechnet täglich ein Siebtel der Dateien nach. Eine fehlende Datei ist nur mit protokolliertem Löschereignis zulässig. |
+| Prüflauf | Rechnet täglich ein Siebtel der Dateien nach. Eine fehlende Datei ist nur mit protokolliertem Löschereignis zulässig. Ein Löschereignis vor dem Fristende des Dokuments meldet der Prüflauf als Fehler. |
 | Formate und Abgrenzung | Eingehende E-Rechnungen unverändert im Original; erzeugte Dokumente als PDF/A mit Verweis auf die Vorlagenversion. Dateiverschlüsselung und Virenscanner gehören nicht zur Anwendung. |
 
 Es gilt derselbe Grundsatz wie beim Journal: vorhanden und Prüfsumme stimmt, oder protokolliert gelöscht. Das Dateisystem allein genügt den GoBD nicht; Kette, Prüflauf und ein Backup-Ziel, das nur Anfügen erlaubt, liefern die zusätzlichen Maßnahmen. Gegen den eigenen Prozess lässt sich eine Datei technisch nicht unveränderbar machen, deshalb Erkennung statt Verhinderung. Verworfen wurden Dokumente als Binärdaten in der Datenbank (bläht Sicherungen auf), ein S3-Dienst mit Objektsperre (zusätzlicher Dienst, Speicherbedarf) und das Dateiattribut „unveränderlich“ (braucht Sonderrechte im Container).
@@ -251,14 +251,14 @@ Es gilt derselbe Grundsatz wie beim Journal: vorhanden und Prüfsumme stimmt, od
 | `ZUGRIFF` | Zugriffs- und Sicherheitsereignisse | 12 Monate, einstellbar von 6 bis 24 | eigener Vorschlag |
 | `DAUERHAFT` | Beschluss-Sammlung der Wohnungseigentümergemeinschaft (Stufe 3) | unbegrenzt | vorgesehen |
 
-Die Frist beginnt jeweils mit dem Ablauf des Kalenderjahres. Fristen lassen sich in der Oberfläche verlängern; harte Fristen lassen sich nicht verkürzen. Die Vorschläge für Verträge, Stammdaten und Systemdaten brauchen eine steuerliche und datenschutzrechtliche Bestätigung. Der Löschlauf arbeitet so:
+Als „vorzeitig löschbar“ sind nur `INTERESSENT` und `STAMM` gekennzeichnet, damit Löschanträge erfüllbar sind; in allen anderen Klassen entfernt die Redaktionsfunktion Inhalte erst nach Ablauf der Mindestfrist. Die Frist beginnt jeweils mit dem Ablauf des Kalenderjahres. Fristen lassen sich in der Oberfläche verlängern; harte Fristen lassen sich nicht verkürzen. Die Vorschläge für Verträge, Stammdaten und Systemdaten brauchen eine steuerliche und datenschutzrechtliche Bestätigung. Der Löschlauf arbeitet so:
 
 1. Monatlich entsteht ein Löschvorschlag nach Regeln: Frist abgelaufen, kein Sperrvermerk, keine offenen Posten.
 2. Ein Administrator bestätigt den Vorschlag mit erneuter Anmeldung. Automatisches Löschen ohne Bestätigung gibt es nicht.
 3. Der protokollierte Lauf löscht oder anonymisiert Fachzeilen, entfernt Dateien und entfernt die Journal-Inhalte der betroffenen Objekte, einschließlich des Löscheintrags selbst.
 4. Das Ergebnis steht als Journaleintrag und als Löschprotokoll bereit.
 
-Nutzerkonten werden deaktiviert und nicht gelöscht, solange Journal-Köpfe auf sie verweisen. Nach dem Zurückspielen eines älteren Backups wird der regelbasierte Vorschlag erneut erzeugt und ausgeführt, weil das Backup bereits gelöschte Daten wieder enthält.
+Nutzerkonten werden deaktiviert und nicht gelöscht, solange Journal-Köpfe auf sie verweisen. Nach dem Zurückspielen eines älteren Backups wird der regelbasierte Vorschlag erneut erzeugt und nach Bestätigung durch einen Administrator ausgeführt, weil das Backup bereits gelöschte Daten wieder enthält.
 
 ## Adminfläche
 
@@ -287,7 +287,7 @@ Nur Tests auf Datenbankebene belegen die Zusagen. Sie laufen gegen ein echtes Po
 | 2 | Rechtematrix | Die Laufzeitrolle hat kein `TRUNCATE`, `REFERENCES`, `TRIGGER`, kein Ändern und Löschen auf Nur-Anfüge-Tabellen, kein Schreibrecht auf den Kern und keinen Besitz. |
 | 3 | Erfassung | `save`, `update()`, `bulk_create`, `bulk_update`, `delete()`, direktes SQL und `COPY` erzeugen je Zeile einen Eintrag mit Akteur. |
 | 4 | Verbotene Wege als Laufzeitrolle | Schreiben ohne Kontext, Ändern und Löschen am Journal, `TRUNCATE`, Schemaänderung und Löschen vor Fristende schlagen fehl. |
-| 5 | Kettenprüfung | Sie erkennt geänderte Nutzlast, gelöschtes Kettenglied, vorzeitig entfernte Nutzlast und abgeschalteten Trigger. |
+| 5 | Kettenprüfung | Sie erkennt geänderte Nutzlast, gelöschtes Kettenglied, vorzeitig entfernte Nutzlast und abgeschalteten Trigger. Die Vollprüfung erkennt außerdem eine Buchungszeile, die bei abgeschaltetem Trigger geändert wurde, auch wenn der Trigger danach wieder läuft. |
 | 6 | Unabhängiger Prüfer | Der Prüfer in Python kommt auf dieselben Prüfsummen wie die Datenbank. |
 | 7 | Statische Prüfung | Kein sitzungsweites Setzen von Parametern, keine Funktion mit `SECURITY DEFINER` ohne festen Suchpfad, kein Feld mit geheimnistypischem Namen ohne Maskierung. |
 
@@ -309,9 +309,9 @@ Vor Baubeginn stehen neun Vorab-Tests an Wegwerfprojekten. Ihre Einordnung steht
 
 In `Features.md`, Dokumentation und Oberfläche wird für die Vorgaben „Änderungshistorie aller Änderungen je Nutzer“ und „Revisionssichere Speicherung“ zugesagt: „manipulationserkennende, nur anfügbare Historie; unterstützt GoBD-konformen Betrieb“. Nicht zugesagt wird „GoBD-zertifiziert“, „unveränderbar“ oder „fälschungssicher“. Eine amtliche GoBD-Zertifizierung gibt es nicht, und Testate Dritter binden die Finanzverwaltung nicht [18]. Die Datenbank ist keine Vertrauensgrenze gegenüber dem Betreiber. Der Schutz wirkt gegen Programmfehler, eingeschleuste SQL-Befehle und einen übernommenen Anwendungscontainer, nicht gegen Root oder Superuser.
 
-1. Superuser und Root können Trigger abschalten und die Kette neu versiegeln. Erkennung gibt es nur über ausgelagerte Prüfpunkte; das Fenster ist der Abstand zwischen zwei Auslagerungen.
-2. Die Datenbank kann den handelnden Nutzer nicht selbst feststellen. Ein übernommener Anwendungsprozess kann einen falschen Akteur setzen, aber keine Einträge ändern oder löschen. Datenbankrolle, Anwendungsname und Sitzungs-Hash erlauben einen Abgleich mit dem Zugriffsprotokoll.
-3. Die Eigentümerrolle kann Trigger an Fachtabellen entfernen. Das wird protokolliert und über den Schema-Fingerabdruck erkannt, nicht verhindert.
+1. Superuser und Root können Trigger abschalten und die Kette neu versiegeln. Erkennung gibt es nur über ausgelagerte Prüfpunkte; das Fenster ist der Abstand zwischen zwei Auslagerungen. Ändern sie bei abgeschaltetem Trigger nur eine Fachzeile, bleibt die Kette gültig; das erkennt erst der Abgleich von Tabelleninhalt und Journal in der Vollprüfung.
+2. Die Datenbank kann den handelnden Nutzer nicht selbst feststellen. Ein übernommener Anwendungsprozess kann einen falschen Akteur setzen, aber keine Einträge ändern oder löschen, außer über einen protokollierten Löschlauf in den vorzeitig löschbaren Klassen. Datenbankrolle, Anwendungsname und Sitzungs-Hash erlauben einen Abgleich mit dem Zugriffsprotokoll.
+3. Die Eigentümerrolle kann Trigger an Fachtabellen entfernen. Das wird protokolliert und über den Schema-Fingerabdruck erkannt, nicht verhindert. Weil ihr auch die Kerntabellen und Kernfunktionen gehören, kann sie zudem deren Schutztrigger abschalten, Einträge ändern und die Kette neu berechnen, einschließlich des Eintrags über die eigene Schemaänderung. Wer das Geheimnis von `hv_owner` kennt, steht für die Historie einem Superuser gleich; auch das fällt nur über ausgelagerte Prüfpunkte auf.
 4. Lesezugriffe sind nur nach Kategorie protokolliert.
 5. Backups enthalten gelöschte Daten bis zum Ablauf ihrer eigenen Haltefrist.
 6. Die Uhr des Servers ist ohne externen Zeitstempel nicht vertrauenswürdig.
