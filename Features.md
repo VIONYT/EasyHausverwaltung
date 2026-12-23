@@ -8,7 +8,7 @@ Alle Funktionen, die aus `Research.md` abgeleitet sind, mit Umsetzungsstatus. Be
 - ⚠️ unklar oder nicht vollständig fertiggestellt (mit Notiz, was offen ist)
 - ❌ noch nicht begonnen oder nicht bearbeitet
 
-Eine Funktion erhält ✅, wenn der für ihre Stufe geplante Umfang abgenommen ist. Was darüber hinausgeht, wird als eigene Zeile mit ❌ abgespalten (entschieden am 22.12.2026).
+Eine Funktion erhält ✅, wenn der für ihre Stufe geplante Umfang abgenommen ist. Was darüber hinausgeht, wird als eigene Zeile mit ❌ abgespalten (entschieden am 22.12.2026). Eine kurze Notiz in Klammern ist bei jedem Status möglich.
 
 **Aufbau**
 

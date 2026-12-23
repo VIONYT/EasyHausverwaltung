@@ -116,7 +116,9 @@ Dokument 07 führt 13 weitere Entscheidungen, jeweils mit Empfehlung und der Fol
 - E-Mail und ausgehende Verbindungen
 - Grundannahmen des Datenmodells
 
-Aus der Lizenzentscheidung sind drei Reste offen: die Variante der AGPL (nur Version 3 oder auch spätere), wo Quelltext und Images liegen, und die Regel für Beiträge Dritter.
+Aus der Lizenzentscheidung sind drei Reste offen: die Variante der AGPL (nur Version 3 oder auch spätere), wo Quelltext und Images liegen, und die Regel für Beiträge Dritter. Variante und Ablage müssen ebenfalls vor dem ersten Meilenstein feststehen, weil dort der Link zum Quelltext entsteht.
+
+Vor Meilenstein 7 muss außerdem feststehen, wer die Mustertexte schreibt und ob dabei KI-Hilfe zulässig ist. Ein Sprachmodell kann Formulierungen aus fremden Formularen wiedergeben; die Erklärung „ohne fremde Vorlage“ ließe sich dann nicht halten.
 
 ### Was ohne Fachleute ungeprüft bleibt
 
