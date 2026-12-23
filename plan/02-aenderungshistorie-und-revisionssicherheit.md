@@ -1,6 +1,6 @@
 # Änderungshistorie und Revisionssicherheit
 
-Teil des Umsetzungsplans, Übersicht in [Plan.md](../Plan.md). Stand: 22.12.2026. Es ist noch nichts umgesetzt.
+Teil des Umsetzungsplans, Übersicht in [Plan.md](../Plan.md). Stand: 23.12.2026. Es ist noch nichts umgesetzt.
 
 ## Das Wichtigste
 
@@ -21,7 +21,7 @@ Der Trigger sitzt unterhalb der Anwendung. Er erfasst damit auch Änderungen, di
 2. Die Anwendung öffnet eine Transaktion und teilt der Datenbank mit, welcher Nutzer handelt und aus welcher Quelle die Änderung stammt.
 3. Die Anwendung ändert die Zeile. Der Trigger schreibt den Journaleintrag mit altem und neuem Wert.
 4. Der Eintrag erhält die nächste laufende Nummer und eine Prüfsumme, in die die Prüfsumme des vorherigen Eintrags eingeht. So entsteht die Prüfkette: Wer einen alten Eintrag ändert oder entfernt, macht alle folgenden Prüfsummen ungültig.
-5. Mindestens täglich signiert der Hintergrunddienst den aktuellen Stand der Kette. Diese kleine Datei heißt Prüfpunkt und verlässt den Server mit dem Backup und per E-Mail.
+5. Mindestens täglich signiert der Hintergrunddienst den aktuellen Stand der Kette. Diese kleine Datei heißt Prüfpunkt und verlässt den Server mit dem Backup und, wenn ein Mailserver eingerichtet ist, per E-Mail.
 6. Ein Prüfprogramm auf einem zweiten Gerät vergleicht neue Prüfpunkte mit den dort gesammelten älteren.
 
 | Zugesagt | Nicht zugesagt |
@@ -198,7 +198,7 @@ Ein Prüfpunkt ist eine kleine Textdatei mit festen Zeilen: Formatversion, Insta
 Signaturen schützen die ausgelagerten Kopien, nicht gegen Root auf dem Server. Erkennung entsteht erst beim Vergleich mit einem älteren Prüfpunkt, den der Server nicht mehr ändern kann. Das Fenster für eine unbemerkte Umschreibung ist der Abstand zwischen zwei ausgelagerten Prüfpunkten. Jeder Prüfpunkt verlässt den Server deshalb auf bis zu drei Wegen:
 
 1. In jedes Backup, zusammen mit den Kettensegmenten. Ein Segment ist der Export der Tabelle `kette` vom Ende des vorigen Segments bis zum Prüfpunkt des Backups als Datei, die nach dem Schreiben nicht mehr geändert wird. Alle Segmente bleiben in einem eigenen Verzeichnis neben der Dokumentenablage liegen, das nie geleert wird, und jedes Backup sichert sie vollständig mit; sonst gingen beim Ausdünnen der Backups (Dokument 04, Abschnitt 7) Segmente verloren, und Prüfstufe A könnte die Kette nicht lückenlos fortsetzen. Dokument 04 nimmt den Export als Schritt in den Backup-Ablauf auf.
-2. Per E-Mail an eine einstellbare Adresse, wöchentlich als Sammelmail und sofort bei Fehlern.
+2. Per E-Mail an eine einstellbare Adresse, wöchentlich als Sammelmail und sofort bei Fehlern. Dieser Weg setzt einen Mailserver voraus; der bleibt nach der Entscheidung des Auftraggebers vom 23.12.2026 freiwillig (Entscheidung 12 in Dokument 07).
 3. Optional mit einem Zeitstempel nach RFC 3161, dem Standard für Zeitstempel eines externen Dienstes.
 
 | Prüfstufe | Voraussetzung | Was geprüft wird |
@@ -275,7 +275,7 @@ Die Historie erscheint als schreibgeschützte Ansichten in `django.contrib.admin
 | Warnschwellen | Prüfpunkt älter als 26 Stunden, Vollprüfung älter als 8 Tage, 35 Tage ohne Prüfung vom zweiten Gerät |
 | Schutz | Recht „Historie einsehen“ und getrenntes Recht „Inhalte einsehen“; Zwei-Faktor-Anmeldung ist Pflicht; jeder Aufruf mit Filter erzeugt ein Zugriffsereignis. Verschlüsselte Felder werden nur mit eigenem Recht entschlüsselt angezeigt, Passwort-Hashes nie. |
 
-Die Einsicht in die Historie ist selbst ein Zugriff auf Personendaten und wird deshalb eingeschränkt und protokolliert. Wie die beiden Rechte den vier festen Rollen zugeordnet werden, steht in [03 Anmeldung, Rechte und Kryptografie](03-anmeldung-rechte-kryptografie.md). Verworfen wurden Djangos eingebautes `LogEntry` als Historie (erfasst nur Aktionen in der Adminfläche), eine eigene Oberfläche außerhalb der Adminfläche in Stufe 1 und eine Rückgängig-Funktion aus der Historie.
+Die Einsicht in die Historie ist selbst ein Zugriff auf Personendaten und wird deshalb eingeschränkt und protokolliert. Der Auftraggeber hat dem am 23.12.2026 zugestimmt (Entscheidung 10 in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md)): Die Historie sehen nur Inhaber der beiden Rechte, und jede Einsicht wird protokolliert. Nach [03 Anmeldung, Rechte und Kryptografie](03-anmeldung-rechte-kryptografie.md) gehört „Historie einsehen“ zur Rolle Administrator und „Inhalte einsehen“ zur Rolle Verwalter; alte und neue Werte sieht also nur, wer beide Rollen hat. Verworfen wurden Djangos eingebautes `LogEntry` als Historie (erfasst nur Aktionen in der Adminfläche), eine eigene Oberfläche außerhalb der Adminfläche in Stufe 1 und eine Rückgängig-Funktion aus der Historie.
 
 ## Pflichttests
 
@@ -291,7 +291,7 @@ Nur Tests auf Datenbankebene belegen die Zusagen. Sie laufen gegen ein echtes Po
 | 6 | Unabhängiger Prüfer | Der Prüfer in Python kommt auf dieselben Prüfsummen wie die Datenbank. |
 | 7 | Statische Prüfung | Kein sitzungsweites Setzen von Parametern, keine Funktion mit `SECURITY DEFINER` ohne festen Suchpfad, kein Feld mit geheimnistypischem Namen ohne Maskierung. |
 
-Vor Baubeginn stehen neun Vorab-Tests an Wegwerfprojekten. Ihre Einordnung steht in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md).
+Vor Baubeginn stehen neun Vorab-Tests an Wegwerfprojekten. Sie sind Programmierung und beginnen erst, wenn der Auftraggeber die Programmierung ausdrücklich freigibt. Ihre Einordnung steht in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md).
 
 | Vorab-Test | Frage | Fertig, wenn |
 |---|---|---|
@@ -334,21 +334,21 @@ Die Zusage hängt an Pflichten des Betreibers, die [04 Betrieb, Backup und Wiede
 | Die Kettensperre lässt Schreibtransaktionen nacheinander laufen. Eine hängende Anfrage blockiert alle anderen Schreiber. | Frühes Sperren, Massenläufe in kleinen Blöcken, Zeitlimits. Rückfall ist das Versiegeln beim Abschluss. |
 | Ein Fehler im Trigger blockiert jeden Schreibvorgang oder erzeugt eine falsche Kette. | Kleiner Kern, Tests mit beiden Rollen, unabhängiger Prüfer als Gegenprobe. Änderungen am Kern nur über Migrationen mit Prüfpunkt davor und danach. |
 | Der Abbruch ohne Kontext trifft fremde Pakete wie `django-allauth` oder `django-tasks-db`. | Im Vorab-Test alle Schreibwege der Pakete durchlaufen. Begründete Ausnahmeliste für reine Betriebstabellen. |
-| Der Betreiber richtet kein externes Ziel ein oder prüft nie vom zweiten Gerät. Dann ist die Kette gegen Root wertlos. | Dauerwarnung, wöchentliche Prüfpunkt-Mail als niedrigste Hürde, Warnung nach 35 Tagen, klarer Hinweis bei der Einrichtung. |
+| Der Betreiber richtet kein externes Ziel ein oder prüft nie vom zweiten Gerät. Dann ist die Kette gegen Root wertlos. | Dauerwarnung, wöchentliche Prüfpunkt-Mail als niedrigste Hürde (nur mit eingerichtetem Mailserver), Warnung nach 35 Tagen, klarer Hinweis bei der Einrichtung. |
 | Die Signaturschlüssel liegen auf demselben Server wie die Daten. | Nur in `worker` eingehängt. Der Schutz entsteht durch ausgelagerte Prüfpunkte, nicht durch den Schlüssel. |
 | Journal und Ketten wachsen dauerhaft. | Nur geänderte Spalten, Lesezugriffe nur nach Kategorie, Größenanzeige in der Adminfläche. Das Kürzen der Zugriffskette bis zu einem signierten Prüfpunkt bleibt eine spätere Option. |
 | Die Historie je Nutzer ermöglicht Verhaltens- und Leistungskontrolle von Beschäftigten. | Getrennte Rechte, protokollierte Einsicht, Zweckbindung in der Verfahrensdokumentation. Der Hinweis auf Mitbestimmung bei Betriebsrat ist unbelegt. Ob die Historie datenschutzrechtlich als Beschäftigtenkontrolle zu werten ist, bleibt ohne Datenschutzberatung offen und steht als Hinweis bei den Pflichten des Betreibers. |
 | Die Fristen ohne harte Frist sind nicht datenschutzrechtlich bestätigt, und ungeklärt ist, ob eine verbleibende Prüfsumme ohne Salz als Löschung gilt und ob Prüfsummen außerhalb des Servers als personenbezogen gelten. Nach der Entscheidung des Auftraggebers vom 22.12.2026 wird dazu vorerst keine Beratung beauftragt. | Die Fristen sind in der Oberfläche gekennzeichnete Vorschläge, die sich dort nur verlängern lassen, die der Betreiber in der Checkliste der Betreiberpflichten bestätigt. Gelöscht wird nur nach Bestätigung durch einen Administrator. Die Klasse einer Tabelle lässt sich per Migration ändern. Die offenen Rechtsfragen stehen als Hinweis bei den Pflichten des Betreibers; erledigt sind sie damit nicht. |
 | Ein Schlüsselwechsel der Feldverschlüsselung macht alte Journalwerte unlesbar. | Alte Schlüssel bleiben bis zum Ende der längsten Aufbewahrungsfrist hinterlegt. Die Schlüsselkennung steht im Chiffretext. |
 
-Dieser Planteil richtet neun Fragen an den Auftraggeber. Die Fragen 1 und 9 sind am 22.12.2026 entschieden (Entscheidung 2 in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md)). Die Fragen 2 bis 8 sind offen; sie gehören dort zu den Entscheidungen 10 (Frage 6), 14 (Fragen 2, 7 und 8), 15 (Fragen 3 und 4) und 16 (Frage 5), und dort steht auch, vor welchem Meilenstein sie fällig sind:
+Dieser Planteil richtet neun Fragen an den Auftraggeber. Die Fragen 1 und 9 sind am 22.12.2026 entschieden (Entscheidung 2 in [07 Vorab-Klärungen und Risiken](07-vorab-klaerungen-und-risiken.md)), Frage 6 am 23.12.2026 (Entscheidung 10 dort). Die Fragen 2 bis 5, 7 und 8 sind offen; sie gehören dort zu den Entscheidungen 14 (Fragen 2, 7 und 8), 15 (Fragen 3 und 4) und 16 (Frage 5), und dort steht auch, vor welchem Meilenstein sie fällig sind:
 
 1. Reicht die Protokollierung von Lesezugriffen nach Kategorie, oder soll jeder Lesezugriff erfasst werden? Entschieden am 22.12.2026: Lesezugriffe werden nur nach Kategorie protokolliert.
 2. Wie lange bleiben Zugriffsprotokoll (Vorschlag: 12 Monate) und die Angabe „wer hat wann was geändert“ erhalten, nachdem die Inhalte gelöscht sind?
 3. Gibt es beim typischen Betreiber ein zweites Gerät, und soll die wöchentliche Prüfpunkt-Mail an eine dritte Stelle, etwa die Steuerberatung des Betreibers, der Standardweg sein?
 4. Sind qualifizierte Zeitstempel gewünscht, oder genügt die Option für später?
 5. Ist „mit dem Buchen sofort festgeschrieben, Korrektur nur per Storno, davor freie Vorerfassung“ für private Vermieter annehmbar, und darf eine abgeschlossene Periode mit Begründung wieder geöffnet werden?
-6. Wer darf die Historie sehen, und dürfen Sachbearbeiter den Verlauf ihrer eigenen Datensätze mit Inhalten sehen?
+6. Wer darf die Historie sehen, und dürfen Sachbearbeiter den Verlauf ihrer eigenen Datensätze mit Inhalten sehen? Entschieden am 23.12.2026: Der Auftraggeber hat dem Vorschlag zugestimmt. Es gibt vier feste Rollen (Administrator, Verwalter, Buchhaltung, Lesend), und der Administrator hat von sich aus keine Fachrechte. Die Historie sehen nur Inhaber der getrennten Rechte „Historie einsehen“ und „Inhalte einsehen“; das gilt auch für den Verlauf eigener Datensätze. Jede Einsicht wird protokolliert. Die Zuordnung steht in Dokument 03: „Historie einsehen“ gehört zur Rolle Administrator, „Inhalte einsehen“ zur Rolle Verwalter; alte und neue Werte sieht also nur, wer beide Rollen hat.
 7. Soll der Löschlauf eine zweite Person zur Freigabe verlangen, was bei Einzelnutzern nicht möglich ist?
 8. Sollen Eingriffe über die Kommandozeile möglich sein (protokolliert, mit Grund) oder ganz gesperrt werden? Unabhängig davon festgelegt ist der protokollierte Befehl zur Verkürzung einer Frist aus dem Abschnitt „Aufbewahrungsklassen“.
 9. Ist „Erkennung statt Verhinderung gegenüber Root, und nur mit ausgelagerten Prüfpunkten“ als Erfüllung von „revisionssicher“ angenommen, und ist der Mehraufwand für den Kern akzeptiert? Entschieden am 22.12.2026: Der Auftraggeber hat der Produktaussage mit ihren benannten Grenzen zugestimmt. Zum Mehraufwand für den Kern sagt die Entscheidung nichts Gesondertes; die Schätzung steht unter „Das Wichtigste“.

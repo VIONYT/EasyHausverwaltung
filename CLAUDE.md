@@ -11,7 +11,9 @@ Self-hosted Web-App für Haus- und Mietverwaltung in Deutschland.
 
 Planungsphase. Es wird nicht programmiert, bis der Auftraggeber es ausdrücklich freigibt.
 
-Entschieden am 22.12.2026: Passwortverfahren, Zusage zur Revisionssicherheit, Copyleft-Lizenz, Mindesthardware, Statusregel. Vorerst werden keine Kanzlei, Steuerberatung oder Datenschutzberatung beauftragt, und es gibt noch keinen Pilotnutzer. Die Einzelheiten und die offenen Entscheidungen stehen in `plan/07-vorab-klaerungen-und-risiken.md`.
+Entschieden sind 13 von 20 Punkten (22. und 23.12.2026), darunter alle, die vor dem ersten Meilenstein nötig waren: Passwortverfahren, Zusage zur Revisionssicherheit, Lizenz AGPL-3.0-only mit Ablage auf GitHub, Mindesthardware, Statusregel, Betrieb im Internet mit Domain als Regelfall, Anmelderegeln, Rollen, Notfallblatt, E-Mail und Netz, Grundannahmen des Datenmodells. Vorerst werden keine Kanzlei, Steuerberatung oder Datenschutzberatung beauftragt, und es gibt noch keinen Pilotnutzer. Die Einzelheiten und die sieben offenen Entscheidungen stehen in `plan/07-vorab-klaerungen-und-risiken.md`.
+
+Auch die Vorab-Tests aus dem Plan sind Programmierung und beginnen erst nach ausdrücklicher Freigabe.
 
 ## Kennzeichnungsregel für `Features.md`
 

@@ -1,12 +1,12 @@
 # Umsetzungsplan
 
-Stand: 22.12.2026 · Status: Planung. Es wird noch nichts programmiert.
+Stand: 23.12.2026 · Status: Planung. Es wird noch nichts programmiert.
 
 ## Worum es geht
 
 Geplant ist eine Web-App für Haus- und Mietverwaltung in Deutschland, die der Betreiber auf einem eigenen Gerät laufen lässt. Sie wird mit Django auf PostgreSQL gebaut; die Begründung steht in [Stack.md](Stack.md). Dieser Plan beschreibt, wie Stufe 1 aus [Features.md](Features.md) und die Vorgaben für Plattform und Sicherheit umgesetzt werden sollen. Stufe 2 und 3 sind nur so weit geplant, dass keine Sackgassen entstehen.
 
-Der Plan ist das Ergebnis einer Planungsrunde mit fünf Fachplanern und einem Planer für die Reihenfolge. Am 22.12.2026 hast du sieben Entscheidungen getroffen; sie sind eingearbeitet. Gebaut, ausgeführt oder gemessen wurde nichts.
+Der Plan ist das Ergebnis einer Planungsrunde mit fünf Fachplanern und einem Planer für die Reihenfolge. Am 22. und 23.12.2026 hast du 13 von 20 Entscheidungen getroffen, darunter alle, die vor dem ersten Meilenstein nötig waren; sie sind eingearbeitet. Gebaut, ausgeführt oder gemessen wurde nichts.
 
 ## Aufbau des Plans
 
@@ -18,16 +18,17 @@ Der Plan ist das Ergebnis einer Planungsrunde mit fünf Fachplanern und einem Pl
 | [04 Betrieb, Backup und Wiederherstellung](plan/04-betrieb-backup-wiederherstellung.md) | Auslieferung, Ressourcen, Einrichtung, Backup, Wiederherstellung, Updates, Betreiberpflichten |
 | [05 Fachbausteine und Dateiformate](plan/05-fachbausteine-und-dateiformate.md) | Bankdateien, Zahlungsabgleich, PDF, Vorlagen, Vertragstexte, Regelwerk für Rechtsparameter |
 | [06 Meilensteine](plan/06-meilensteine.md) | Phase 0, die 17 Meilensteine mit Abnahmekriterien, Teststrategie, Fertig-Definition |
-| [07 Vorab-Klärungen und Risiken](plan/07-vorab-klaerungen-und-risiken.md) | 20 Entscheidungen (7 gefallen, 13 offen), was ohne Fachleute ungeprüft bleibt, 12 Vorab-Tests, Risiken |
+| [07 Vorab-Klärungen und Risiken](plan/07-vorab-klaerungen-und-risiken.md) | 20 Entscheidungen (13 gefallen, 7 offen), was ohne Fachleute ungeprüft bleibt, 12 Vorab-Tests, Risiken |
 
 ## Die wichtigsten Festlegungen
 
 ### Technik
 
 - **Versionen:** Entwicklung auf Django 6.1 und Python 3.14, Version 1.0 erscheint auf Django 6.2 LTS, das für April 2027 erwartet wird. PostgreSQL 18, Version 19 wird mitgetestet.
-- **Dienste:** Datenbank, Web-Dienst und Hintergrunddienst laufen dauerhaft, dazu wahlweise Caddy für das Zertifikat. Migrationen laufen als getrennter Einmal-Lauf mit eigener Datenbankrolle.
+- **Dienste:** Datenbank, Web-Dienst und Hintergrunddienst laufen dauerhaft, dazu im Regelfall Caddy für das Zertifikat (abgeschaltet nur hinter einem vorhandenen Proxy oder VPN). Migrationen laufen als getrennter Einmal-Lauf mit eigener Datenbankrolle.
 - **Auslieferung:** in Version 1.0 nur über Docker Compose. Minimum sind 2 GB RAM, empfohlen 4 GB (am 22.12.2026 zugestimmt). Verbindlich wird das Minimum erst nach einer Messung.
-- **Lizenz:** quelloffen unter einer Copyleft-Lizenz, vorgesehen ist die AGPL-3.0. Jede Seite zeigt einen Link zum Quelltext. Die geplanten Bibliotheken sind nach dem Recherchestand damit vereinbar.
+- **Erreichbarkeit:** Regelfall ist der Betrieb im Internet mit eigener Domain und automatischem Zertifikat (am 23.12.2026 entschieden). Nur dieser Weg wird in Version 1.0 geprüft; Heimnetz und VPN bleiben wählbar und dokumentiert.
+- **Lizenz:** quelloffen unter der AGPL, nur in Version 3 (AGPL-3.0-only). Der Quelltext liegt später im bestehenden Repository auf GitHub, die Images in der Registry von GitHub; veröffentlicht ist noch nichts. Jede Seite zeigt einen Link zum Quelltext. Die geplanten Bibliotheken sind nach dem Recherchestand mit der Lizenz vereinbar.
 
 ### Fachmodell
 
@@ -43,7 +44,7 @@ Der Plan ist das Ergebnis einer Planungsrunde mit fünf Fachplanern und einem Pl
 ### Sicherheit
 
 - **Passwörter:** Argon2id mit eigenem Salt je Passwort und einem geheimen Zusatzschlüssel außerhalb der Datenbank (am 22.12.2026 zugestimmt).
-- **Zweiter Faktor für alle internen Nutzer Pflicht**, mit Passkeys als empfohlenem Verfahren und Einmalcodes als Rückfall.
+- **Zweiter Faktor für alle internen Nutzer Pflicht**, mit Passkeys als empfohlenem Verfahren und Einmalcodes als Rückfall. Passwörter haben mindestens 12 Zeichen, Fehlversuche werden gedrosselt statt das Konto zu sperren, und eine Sitzung endet nach 30 Minuten ohne Aktivität (am 23.12.2026 zugestimmt).
 - **Änderungshistorie in der Datenbank selbst:** Auslöser schreiben jede Änderung in ein Journal, das das Programm lesen, aber nicht ändern kann. Ohne Kontext, also ohne die Angabe, wer handelt (angemeldeter Nutzer, benannter Systemauftrag des Hintergrunddienstes oder der Akteur „Anmeldung“), bricht jeder Schreibvorgang des Programms ab; Migrationen unter der Eigentümerrolle sind erlaubt und werden gekennzeichnet. Das ist ein Eigenbau, weil keine der vier geprüften Bibliotheken genügt.
 - **Prüfkette mit signierten Prüfpunkten**, die das Gerät verlassen. Ein Prüfprogramm auf einem zweiten Gerät erkennt nachträgliche Änderungen.
 - **Zugesagt wird Erkennung, nicht Verhinderung** (am 22.12.2026 zugestimmt). Wer vollen Zugriff auf den Server hat, kann die Historie fälschen; das fällt nur auf, wenn Prüfpunkte vorher ausgelagert wurden.
@@ -57,7 +58,7 @@ Der Plan ist das Ergebnis einer Planungsrunde mit fünf Fachplanern und einem Pl
 
 ## Reihenfolge
 
-Vor dem ersten Meilenstein liegt eine Phase 0 ohne Programmierung: die noch offenen Entscheidungen, Testmaterial und Vorab-Tests. Danach folgen 17 Meilensteine in fester Reihenfolge. Der Plan nennt keine Kalenderdaten und keinen Aufwand in Tagen; die Größen sind relative Schätzungen.
+Vor dem ersten Meilenstein liegt eine Phase 0: Entscheidungen, Testmaterial und Vorab-Tests. Die Entscheidungen dafür sind gefallen. Die Vorab-Tests sind Wegwerf-Prototypen, also schon Programmierung, und beginnen erst, wenn du sie freigibst. Danach folgen 17 Meilensteine in fester Reihenfolge. Der Plan nennt keine Kalenderdaten und keinen Aufwand in Tagen; die Größen sind relative Schätzungen.
 
 Die ersten vier Meilensteine bauen die Plattform. Das ist nach Schätzung grob ein Drittel des Gesamtumfangs und folgt aus deinen Vorgaben, denn Rollentrennung und Änderungshistorie lassen sich nachträglich nicht sauber einziehen.
 
@@ -95,30 +96,40 @@ Solche Funktionen werden nach der Abnahme als fertig gekennzeichnet, und der Res
 
 ## Was vor dem ersten Meilenstein gebraucht wird
 
-### Entschieden am 22.12.2026
+### Entschieden am 22. und 23.12.2026
 
 1. **Passwortverfahren:** Argon2id mit Salt je Passwort und Pepper gilt als Umsetzung der Vorgabe „Post-Quantum-Hashes“.
 2. **Zusage zur Revisionssicherheit:** „manipulationserkennende, nur anfügbare Historie; unterstützt GoBD-konformen Betrieb“, nicht „unveränderbar“ oder „zertifiziert“.
-3. **Lizenz:** quelloffen unter einer Copyleft-Lizenz, vorgesehen ist die AGPL-3.0.
+3. **Lizenz:** quelloffen unter der AGPL, nur in Version 3; Quelltext und Images liegen später auf GitHub.
 4. **Fachleute:** Vorerst wird niemand beauftragt. Verträge entstehen aus bearbeitbaren Vorlagen mit ungeprüften Mustertexten, und der Kontenplan ist frei.
 5. **Statusregel für `Features.md`:** Eine Funktion gilt als fertig, wenn der Umfang von Stufe 1 abgenommen ist; der Rest wird abgespalten.
 6. **Pilotnutzer:** Es gibt noch keinen.
 7. **Mindesthardware:** 2 GB RAM und Docker Compose als einziger Weg in Version 1.0.
+8. **Erreichbarkeit:** Regelfall ist der Betrieb im Internet mit eigener Domain.
+9. **Anmelderegeln:** wie vorgeschlagen (12 Zeichen, zweiter Faktor Pflicht, Drosselung statt Kontosperre, Sitzung höchstens 12 Stunden).
+10. **Rollen:** vier feste Rollen; der Administrator hat von sich aus keine Fachrechte; die Änderungshistorie sieht nur, wer das Recht dafür hat.
+11. **Notfallblatt:** Die Einrichtung geht erst weiter, wenn das Notfallblatt mit den Schlüsseln bestätigt ist.
+12. **E-Mail und Netz:** Ein Mailserver bleibt freiwillig; Online-Abfragen sind aus und lassen sich einschalten.
+13. **Grundannahmen:** ein Eigentümer je Installation in Stufe 1, Kalenderjahr, nur Euro, deutsche Fachbegriffe im Code.
+
+Die Punkte 1 bis 7 stammen vom 22.12.2026, die Punkte 8 bis 13 sowie Lizenzvariante und Ablage vom 23.12.2026. Zwei Entscheidungen weichen von der Empfehlung ab, und beide haben eine Folge:
+
+- **Betrieb im Internet statt Heimnetz oder VPN.** Die Anmeldeseite ist für jeden erreichbar. Fehler in Anmeldung und Websicherheit und verspätete Updates wiegen damit schwerer. Der Plan verlangt den zweiten Faktor für alle, drosselt Fehlversuche je Konto und je IP-Adresse und zeigt ohne Anmeldung keine Version an. Ein Gerät zu Hause braucht für diesen Weg eine Portfreigabe am Router und einen Anschluss mit eigener öffentlicher Adresse; sonst liegt ein gemieteter Server nahe. Untersucht ist das nicht.
+- **AGPL nur in Version 3 statt „Version 3 oder später“.** Eine spätere Umstellung der Lizenz braucht die Zustimmung aller, die Code beigetragen haben, oder eine Beitragsvereinbarung. Solange nur du Rechte am Code hältst, kannst du sie selbst ändern.
 
 ### Noch offen
 
-Dokument 07 führt 13 weitere Entscheidungen, jeweils mit Empfehlung und der Folge, wenn anders entschieden wird. Sechs davon müssen vor dem ersten Meilenstein fallen (Nr. 8 bis 13):
+Dokument 07 führt sieben weitere Entscheidungen (Nr. 14 bis 20), jeweils mit Empfehlung und der Folge, wenn anders entschieden wird. Keine davon ist vor dem ersten Meilenstein nötig.
 
-- Erreichbarkeit und TLS
-- Anmelderegeln
-- Rollen und Einsicht in die Historie
-- Schlüsselpaket und verschlüsselte Felder
-- E-Mail und ausgehende Verbindungen
-- Grundannahmen des Datenmodells
+| Wann | Was |
+|---|---|
+| Vor den Meilensteinen 2 bis 4 | Protokollierung, Fristen und Löschläufe (Nr. 14); externes Backup-Ziel (Nr. 15) |
+| Vor Meilenstein 7 | Lizenz der Mustertexte; wer sie schreibt und ob dabei KI-Hilfe zulässig ist |
+| Vor den Meilensteinen 7, 8, 9 und 13 | Buchungsgrundsätze (Nr. 16); ob Kautionsraten vor der Zahlung gebucht werden; Rechenregeln der Abrechnung (Nr. 17); fachliche Vereinfachungen (Nr. 18) |
+| Vor der ersten Veröffentlichung | Regel für Beiträge Dritter; wer als Hersteller auftritt; Weg zum Quelltext für die Basis der Images; ob die bisherige Historie des Repositorys mit veröffentlicht wird |
+| Vor Version 1.0 | Umfang und Reihenfolge von Version 1.0 (Nr. 19); Pflege danach (Nr. 20) |
 
-Aus der Lizenzentscheidung sind mehrere Reste offen: die Variante der AGPL (nur Version 3 oder auch spätere), wo Quelltext und Images liegen, wer als Hersteller auftritt, die Regel für Beiträge Dritter, die endgültige Lizenz der Mustertexte und der Weg zum Quelltext für die Basis der Images. Die Variante und die Ablage des Quelltexts müssen ebenfalls vor dem ersten Meilenstein feststehen, weil dort der Link zum Quelltext entsteht.
-
-Vor Meilenstein 7 muss außerdem feststehen, unter welcher Lizenz die Mustertexte stehen, wer sie schreibt und ob dabei KI-Hilfe zulässig ist. Ein Sprachmodell kann Formulierungen aus fremden Formularen wiedergeben; die Erklärung „ohne fremde Vorlage“ ließe sich dann nicht halten.
+Zur Frage der KI-Hilfe: Ein Sprachmodell kann Formulierungen aus fremden Formularen wiedergeben; die Erklärung „ohne fremde Vorlage“ ließe sich dann nicht halten.
 
 ### Was ohne Fachleute ungeprüft bleibt
 
@@ -137,6 +148,7 @@ Zwölf Vorab-Tests prüfen die Annahmen des Plans mit Wegwerf-Prototypen, deren 
 - **Umfang.** Stufe 1 ist für eine Person sehr groß. Allein die Plattform macht grob ein Drittel aus.
 - **Mustertexte ohne anwaltliche Prüfung.** Ein Mustertext kann unwirksame Klauseln enthalten. Wer ein Vertragsmuster herausgibt, kann dafür von Verbraucherverbänden auf Unterlassung in Anspruch genommen werden; ob der Hinweis „ungeprüft“ davor schützt, sagt keine Quelle. Der Plan liefert deshalb die Klauselthemen nicht mit, die Gerichte häufig für unwirksam erklären, zum Beispiel Schönheitsreparaturen und Kleinreparaturen.
 - **Buchungsschema ohne Steuerberatung.** Ein falsch eingestellter Kontenplan fällt erst beim Steuerberater auf, und Buchungen lassen sich nur per Storno korrigieren.
+- **Betrieb im Internet.** Die Anmeldeseite ist für jeden erreichbar; Fehler in Anmeldung und Websicherheit und verspätete Updates wiegen damit schwerer. Bisher ist niemand beauftragt, den Sicherheitskern gegenzulesen.
 - **Kein Pilotnutzer.** Bankformate und Abrechnungen werden nur gegen Beispieldateien geprüft, nicht gegen echte Daten.
 - **Der Kern der Änderungshistorie** ist ein sicherheitskritischer Eigenbau. Seine Sperre lässt Schreibvorgänge nacheinander laufen; wie stark das Massenläufe bremst, ist ungemessen.
 - **Betreiber ohne externes Backup-Ziel.** Dann schützt die Prüfkette nicht gegen jemanden mit vollem Serverzugriff.
@@ -146,4 +158,4 @@ Zwölf Vorab-Tests prüfen die Annahmen des Plans mit Wegwerf-Prototypen, deren 
 - Nichts wurde gebaut, ausgeführt oder gemessen. Alle Angaben zu Arbeitsspeicher, Laufzeit und Umfang sind Schätzungen.
 - Rechtsregeln stammen aus der Recherche und sind nicht am Gesetzestext geprüft.
 - Versionsstände stammen aus dem Dezember 2026 und werden vor dem Baubeginn geprüft.
-- Die sieben Plandokumente wurden von Agenten geschrieben, automatisch auf Quellen, Verweise und Form geprüft und von drei Prüfern gegengelesen. Deren 54 Befunde sind eingearbeitet. Zwei weitere Prüfer haben nur die geänderten Stellen nachgelesen; auch ihre 24 Befunde und 8 kleineren Hinweise sind eingearbeitet. Eine Schlussprüfung der zweiten Runde brachte 12 Befunde und 5 Hinweise, alle an Nachbarstellen, die nicht mitgezogen waren; sie sind eingearbeitet und nicht noch einmal gegengelesen. Die Entscheidungen vom 22.12.2026 wurden danach in zwei Runden eingearbeitet, und drei Prüfer haben alle Dateien quer gegeneinander gelesen; ihre 27 Befunde und die kleineren Hinweise sind eingearbeitet. Eine Schlussprüfung dieser Runde brachte 12 Befunde und 8 Hinweise, fast alle an Nachbarstellen; sie sind eingearbeitet und nicht noch einmal gegengelesen.
+- Die sieben Plandokumente wurden von Agenten geschrieben, automatisch auf Quellen, Verweise und Form geprüft und von drei Prüfern gegengelesen. Deren 54 Befunde sind eingearbeitet. Zwei weitere Prüfer haben nur die geänderten Stellen nachgelesen; auch ihre 24 Befunde und 8 kleineren Hinweise sind eingearbeitet. Eine Schlussprüfung der zweiten Runde brachte 12 Befunde und 5 Hinweise, alle an Nachbarstellen, die nicht mitgezogen waren; sie sind eingearbeitet und nicht noch einmal gegengelesen. Die Entscheidungen vom 22.12.2026 wurden danach in zwei Runden eingearbeitet, und drei Prüfer haben alle Dateien quer gegeneinander gelesen; ihre 27 Befunde und die kleineren Hinweise sind eingearbeitet. Eine Schlussprüfung dieser Runde brachte 12 Befunde und 8 Hinweise, fast alle an Nachbarstellen; sie sind eingearbeitet und nicht noch einmal gegengelesen. Die Entscheidungen vom 23.12.2026 wurden danach eingearbeitet und von zwei Prüfern quer gelesen; ihre 22 Befunde und die kleineren Hinweise sind eingearbeitet und nicht noch einmal gegengelesen.

@@ -16,7 +16,7 @@ Eine Funktion erhält ✅, wenn der für ihre Stufe geplante Umfang abgenommen i
 - Danach folgen die Vorgaben für Plattform und Sicherheit und die übrigen Funktionen (Soll und Kann) je Kategorie.
 - PV = Privatvermieter, MV = Mietverwaltung einschließlich Sondereigentum und Gewerbe, WEG = Verwaltung von Wohnungseigentümergemeinschaften.
 
-Stand: 22.12.2026. Es ist noch nichts umgesetzt.
+Stand: 23.12.2026. Es ist noch nichts umgesetzt.
 
 ## Stufe 1: Kernfunktionen für alle Vermietergruppen
 

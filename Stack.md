@@ -1,6 +1,6 @@
 # Stack: Django mit PostgreSQL
 
-Stand: 22.12.2026 · Status: entschieden, noch nichts umgesetzt
+Stand: 23.12.2026 · Status: entschieden, noch nichts umgesetzt
 
 ## Entscheidung
 
@@ -15,7 +15,7 @@ Was die Entscheidung bringt:
 Was sie kostet:
 
 - **Mehr Ressourcen.** Geschätzt 230 bis 350 MB RAM im Leerlauf für die App, auf dem Gerät mit Betriebssystem und Docker 450 bis 700 MB. Das Minimum sind 2 GB RAM (am 22.12.2026 zugestimmt, verbindlich nach der Messung). Der Go-Entwurf lag bei geschätzt 25 bis 50 MB.
-- **Mehr Dienste.** Drei Container laufen dauerhaft, mit eigenem Zertifikatsdienst vier.
+- **Mehr Dienste.** Im Regelfall laufen vier Container dauerhaft, einer davon für das Zertifikat; hinter einem vorhandenen Proxy sind es drei.
 - **Datenbankpflege.** Der Wechsel auf eine neue PostgreSQL-Hauptversion braucht einen geführten Ablauf, der zum Lieferumfang gehört.
 
 Der ausgearbeitete Plan steht in [Plan.md](Plan.md) und im Ordner `plan/`.
@@ -37,11 +37,11 @@ Die Versionsstände stammen aus der Websuche vom Dezember 2026 und werden vor de
 | Änderungshistorie | Eigener Kern in PostgreSQL | Auslöser in der Datenbank, getrennte Rollen, Prüfkette. Keine fertige Bibliothek erfüllt die Vorgabe [14]. |
 | PDF | WeasyPrint | Erzeugt PDF/A aus denselben Vorlagen wie die Oberfläche, nur im Hintergrunddienst [15]. |
 | Bankdateien | Eigener Leser für camt.053, `mt-940` für MT940 | Direkter Bankzugang kommt erst in Stufe 2, mit `python-fints` [16]. |
-| Verbindung | Caddy 2.11 | TLS 1.3 mit dem Post-Quanten-Schlüsselaustausch X25519MLKEM768 [6] [7]. |
+| Verbindung | Caddy 2.11 | TLS 1.3 mit dem Post-Quanten-Schlüsselaustausch X25519MLKEM768 [6] [7]. Regelfall ist seit dem 23.12.2026 der Betrieb im Internet mit eigener Domain und automatischem Zertifikat. |
 | Backup | `pg_dump` und restic | Zweites Ziel ist ein Gerät, das nur neue Daten annimmt [17]. |
-| Auslieferung | Docker Compose | Dienste `db`, `web`, `worker`, wahlweise `caddy`; Migrationen laufen als getrennter Einmal-Lauf. |
+| Auslieferung | Docker Compose | Dienste `db`, `web`, `worker` und im Regelfall `caddy`; Migrationen laufen als getrennter Einmal-Lauf. |
 | Abhängigkeiten | `uv` mit Sperrdatei und Prüfsummen | Das Image wird nur aus der Sperrdatei gebaut. |
-| Lizenz | Copyleft, vorgesehen AGPL-3.0 | Am 22.12.2026 entschieden. Die geplanten Bibliotheken sind nach dem Recherchestand damit vereinbar; ab dem ersten Meilenstein prüft die automatische Prüfung die Lizenzen aller Pakete. Einzelheiten in Dokument 05 des Plans. |
+| Lizenz | AGPL-3.0-only | Am 22. und 23.12.2026 entschieden: Copyleft, nur Version 3; Quelltext und Images liegen später auf GitHub. Die geplanten Bibliotheken sind nach dem Recherchestand damit vereinbar; ab dem ersten Meilenstein prüft die automatische Prüfung die Lizenzen aller Pakete. Einzelheiten in Dokument 05 des Plans. |
 
 Erst in Stufe 2 kommen dazu: `sepaxml` für SEPA-Dateien, `python-fints` für den direkten Bankzugang, `factur-x` für E-Rechnungen und, nur wahlweise und frühestens im Paket Umsatzsteuer und Gewerbe, ein Java-Hilfsprogramm für die amtliche E-Rechnungs-Prüfung und als Rückfall für den Bankzugang, das nur bei Bedarf startet. EBICS wird in Stufe 1 und 2 nicht eingebaut. Mit dem Java-Helfer stiege das Minimum auf geschätzt 4 GB RAM.
 
@@ -51,7 +51,7 @@ Die Details stehen in den Plandokumenten. Hier die Kurzfassung.
 
 ### Ressourcen
 
-- Drei kleine Dienste, im Leerlauf nahe null CPU. Schwere Aufgaben wie PDF-Erzeugung und Backup laufen nacheinander im Hintergrunddienst.
+- Drei kleine Dienste und im Regelfall Caddy, im Leerlauf nahe null CPU. Schwere Aufgaben wie PDF-Erzeugung und Backup laufen nacheinander im Hintergrunddienst.
 - Zwei Profile: ein Sparprofil für 2 GB RAM und ein Standardprofil ab 4 GB.
 - Alle Werte sind Schätzungen. Ein Messlauf auf zwei Referenzgeräten gehört zu den Vorab-Tests.
 
