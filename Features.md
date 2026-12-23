@@ -1,6 +1,6 @@
 # Features
 
-Alle Funktionen, die aus `Research.md` abgeleitet sind, mit Umsetzungsstatus. Beschreibung, Rechtsgrundlagen und Quellen je Funktion stehen in `Research.md` in der Kategorie mit derselben Nummer.
+Alle Funktionen, die aus `Research.md` abgeleitet sind, mit Umsetzungsstatus. Beschreibung, Rechtsgrundlagen und Quellen je Funktion stehen in `Research.md` in der Kategorie mit derselben Nummer. Die beiden am 22.12.2026 hinzugekommenen Funktionen „Bearbeitbare Vertragsvorlagen mit Platzhaltern und Mustertexten“ und „Eigener Kontenplan und eigenes Buchungsschema je Buchungskreis“ stammen nicht aus `Research.md`; sie sind in `plan/05-fachbausteine-und-dateiformate.md` und `plan/01-architektur-und-datenmodell.md` beschrieben.
 
 **Status**
 
@@ -113,7 +113,7 @@ Vorgaben vom 22.12.2026 für die self-hosted App. Die Muss-Funktionen der Katego
 - ❌ Empfängerüberprüfung im Zahlungsverkehr
 - ❌ E-Rechnungs-Empfang
 - ❌ E-Rechnungs-Ausgang
-- ❌ Musterkontenrahmen und Buchungsvorlagen
+- ❌ Musterkontenrahmen und Buchungsvorlagen (freier Kontenplan und mitgelieferter Vorschlag kommen schon in Stufe 1; hier bleiben wählbare Buchungsmuster)
 - ❌ Getrennte Buchungskreise und Bankkonten
 - ❌ GoBD-konforme Buchung
 - ❌ DATEV-Export

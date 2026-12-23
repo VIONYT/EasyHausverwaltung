@@ -31,12 +31,12 @@ Der Plan ist das Ergebnis einer Planungsrunde mit fünf Fachplanern und einem Pl
 
 ### Fachmodell
 
-- **Ein Journal in doppelter Buchführung von Anfang an.** Die einfache Einnahmen-Ausgaben-Sicht für Privatvermieter, die Anlage V und später die WEG-Abrechnung werden aus denselben Buchungen abgeleitet. Privatvermieter sehen den Kontenplan nie.
+- **Ein Journal in doppelter Buchführung von Anfang an.** Die einfache Einnahmen-Ausgaben-Sicht für Privatvermieter, die Anlage V und später die WEG-Abrechnung werden aus denselben Buchungen abgeleitet. Im Modus „einfach“ bleibt der Kontenplan unsichtbar; im Modus „doppelt“ ist er sichtbar und änderbar.
 - **Das Mieterkonto ist ein Personenkonto in der Buchhaltung**, kein eigener Datenbestand. Der Buchhaltungskern kennt keine Mietverträge und trägt deshalb später auch Eigentümer- und Hausgeldkonten.
 - **Buchungen sind ab dem Speichern unveränderbar.** Korrigiert wird per Storno. Davor liegt eine frei bearbeitbare Vorerfassung.
 - **Eigener Kontenplan:** Der Kontenplan ist frei, damit du den Kontenplan deines Steuerberaters verwenden kannst. Die App bucht auf feste Kontenrollen, denen du Konten zuordnest, und liefert einen eigenen, ungeprüften Vorschlag mit. Die DATEV-Kontenrahmen werden nicht mitgeliefert, weil die Rechtslage dazu offen ist.
 - **Ein Vertragsmodell für alle Vertragsarten:** Wohnraum, Untermiete mit Bezug zum Hauptmietvertrag, Garage und Stellplatz als eigener Vertrag oder als Bestandteil des Wohnungsmietvertrags.
-- **Bearbeitbare Vertragsvorlagen** mit Platzhaltern wie `[Mieter]`. Die mitgelieferten Mustertexte sind als ungeprüft gekennzeichnet; ein Vertrag entsteht erst, nachdem du einen Mustertext mit Bestätigung des Hinweises als eigene Vorlage übernommen hast.
+- **Bearbeitbare Vertragsvorlagen** mit Platzhaltern wie `[Mieter]`. Die mitgelieferten Mustertexte sind als ungeprüft gekennzeichnet; ein Vertrag entsteht nur aus einer eigenen, von dir freigegebenen Vorlage, zum Beispiel aus einem Mustertext, den du mit Bestätigung des Hinweises als eigene Vorlage übernommen hast.
 - **Rechtsparameter als Daten mit Gültigkeitszeitraum**, nicht im Programmcode: Fristen, Kappungsgrenzen, Zinssätze, CO2-Stufen, Indexwerte.
 - **Der Mandant steht ab der ersten Datenbankversion in allen Fachtabellen, der Buchungskreis in allen Finanztabellen**, auch wenn Stufe 1 je genau einen anlegt.
 
@@ -116,15 +116,15 @@ Dokument 07 führt 13 weitere Entscheidungen, jeweils mit Empfehlung und der Fol
 - E-Mail und ausgehende Verbindungen
 - Grundannahmen des Datenmodells
 
-Aus der Lizenzentscheidung sind drei Reste offen: die Variante der AGPL (nur Version 3 oder auch spätere), wo Quelltext und Images liegen, und die Regel für Beiträge Dritter. Variante und Ablage müssen ebenfalls vor dem ersten Meilenstein feststehen, weil dort der Link zum Quelltext entsteht.
+Aus der Lizenzentscheidung sind mehrere Reste offen: die Variante der AGPL (nur Version 3 oder auch spätere), wo Quelltext und Images liegen, wer als Hersteller auftritt, die Regel für Beiträge Dritter, die endgültige Lizenz der Mustertexte und der Weg zum Quelltext für die Basis der Images. Die Variante und die Ablage des Quelltexts müssen ebenfalls vor dem ersten Meilenstein feststehen, weil dort der Link zum Quelltext entsteht.
 
 Vor Meilenstein 7 muss außerdem feststehen, wer die Mustertexte schreibt und ob dabei KI-Hilfe zulässig ist. Ein Sprachmodell kann Formulierungen aus fremden Formularen wiedergeben; die Erklärung „ohne fremde Vorlage“ ließe sich dann nicht halten.
 
 ### Was ohne Fachleute ungeprüft bleibt
 
 - **Mietrecht:** die Mustertexte, die Tabelle der Kündigungsfristen, das Mahnschreiben und die Mindestangaben der Abrechnung. Die Regeln stammen nur aus der Recherche.
-- **Steuern:** der mitgelieferte Kontenplan-Vorschlag, das Buchungsmuster und die Zuordnung zur Anlage V. Du bestätigst dein Schema vor dem ersten Buchungslauf selbst; die App zeigt dafür eine Vorschau der Buchungssätze, die du deinem Steuerberater vorlegen kannst.
-- **Datenschutz:** die Aufbewahrungsfristen außerhalb der steuerlichen Fristen und die Frage, ob die Historie je Nutzer bei Betreibern mit Beschäftigten geregelt werden muss.
+- **Steuern:** der mitgelieferte Kontenplan-Vorschlag, das Buchungsmuster und die Zuordnung zur Anlage V. Im Modus „doppelt“ bestätigst du dein Schema vor dem ersten Buchungslauf selbst; die App zeigt dafür eine Vorschau der Buchungssätze, die du deinem Steuerberater vorlegen kannst. Im Modus „einfach“ gibt es keine Vorschau mit Konten; dort bestätigst du bei der Einrichtung einmal den Hinweis, dass der mitgelieferte Kontenplan-Vorschlag nicht steuerlich geprüft ist.
+- **Datenschutz:** die Aufbewahrungsfristen außerhalb der steuerlichen Fristen, die du bei der Einrichtung selbst bestätigst und in der Oberfläche nur verlängern kannst, und vier offene Fragen: ob ein verbleibender Hashwert ohne Salz als Löschung gilt und ob Hashwerte außerhalb des Servers als personenbezogen gelten, ob die Historie je Nutzer eine Beschäftigtenkontrolle ist, ob aktive Sitzungen die volle IP-Adresse speichern dürfen und ob 13 Monate Backup-Aufbewahrung zu den Löschpflichten passen.
 
 Die Aufträge lassen sich später nachholen, ohne den Plan umzubauen.
 
@@ -137,7 +137,7 @@ Zwölf Vorab-Tests prüfen die Annahmen des Plans mit Wegwerf-Prototypen, deren 
 - **Umfang.** Stufe 1 ist für eine Person sehr groß. Allein die Plattform macht grob ein Drittel aus.
 - **Mustertexte ohne anwaltliche Prüfung.** Ein Mustertext kann unwirksame Klauseln enthalten. Wer ein Vertragsmuster herausgibt, kann dafür von Verbraucherverbänden auf Unterlassung in Anspruch genommen werden; ob der Hinweis „ungeprüft“ davor schützt, sagt keine Quelle. Der Plan liefert deshalb die Klauselthemen nicht mit, die Gerichte häufig für unwirksam erklären, zum Beispiel Schönheitsreparaturen und Kleinreparaturen.
 - **Buchungsschema ohne Steuerberatung.** Ein falsch eingestellter Kontenplan fällt erst beim Steuerberater auf, und Buchungen lassen sich nur per Storno korrigieren.
-- **Kein Pilotnutzer.** Bankformate und Abrechnungen sind nur gegen Beispieldateien geprüft, nicht gegen echte Daten.
+- **Kein Pilotnutzer.** Bankformate und Abrechnungen werden nur gegen Beispieldateien geprüft, nicht gegen echte Daten.
 - **Der Kern der Änderungshistorie** ist ein sicherheitskritischer Eigenbau. Seine Sperre lässt Schreibvorgänge nacheinander laufen; wie stark das Massenläufe bremst, ist ungemessen.
 - **Betreiber ohne externes Backup-Ziel.** Dann schützt die Prüfkette nicht gegen jemanden mit vollem Serverzugriff.
 
@@ -146,4 +146,4 @@ Zwölf Vorab-Tests prüfen die Annahmen des Plans mit Wegwerf-Prototypen, deren 
 - Nichts wurde gebaut, ausgeführt oder gemessen. Alle Angaben zu Arbeitsspeicher, Laufzeit und Umfang sind Schätzungen.
 - Rechtsregeln stammen aus der Recherche und sind nicht am Gesetzestext geprüft.
 - Versionsstände stammen aus dem Dezember 2026 und werden vor dem Baubeginn geprüft.
-- Die sieben Plandokumente wurden von Agenten geschrieben, automatisch auf Quellen, Verweise und Form geprüft und von drei Prüfern gegengelesen. Deren 54 Befunde sind eingearbeitet. Zwei weitere Prüfer haben nur die geänderten Stellen nachgelesen; auch ihre 24 Befunde und 8 kleineren Hinweise sind eingearbeitet. Eine Schlussprüfung der zweiten Runde brachte 12 Befunde und 5 Hinweise, alle an Nachbarstellen, die nicht mitgezogen waren; sie sind eingearbeitet und nicht noch einmal gegengelesen.
+- Die sieben Plandokumente wurden von Agenten geschrieben, automatisch auf Quellen, Verweise und Form geprüft und von drei Prüfern gegengelesen. Deren 54 Befunde sind eingearbeitet. Zwei weitere Prüfer haben nur die geänderten Stellen nachgelesen; auch ihre 24 Befunde und 8 kleineren Hinweise sind eingearbeitet. Eine Schlussprüfung der zweiten Runde brachte 12 Befunde und 5 Hinweise, alle an Nachbarstellen, die nicht mitgezogen waren; sie sind eingearbeitet und nicht noch einmal gegengelesen. Die Entscheidungen vom 22.12.2026 wurden danach in zwei Runden eingearbeitet, und drei Prüfer haben alle Dateien quer gegeneinander gelesen; ihre 27 Befunde und die kleineren Hinweise sind eingearbeitet und nicht noch einmal gegengelesen.

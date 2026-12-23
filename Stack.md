@@ -41,7 +41,7 @@ Die Versionsstände stammen aus der Websuche vom Dezember 2026 und werden vor de
 | Backup | `pg_dump` und restic | Zweites Ziel ist ein Gerät, das nur neue Daten annimmt [17]. |
 | Auslieferung | Docker Compose | Dienste `db`, `web`, `worker`, wahlweise `caddy`; Migrationen laufen als getrennter Einmal-Lauf. |
 | Abhängigkeiten | `uv` mit Sperrdatei und Prüfsummen | Das Image wird nur aus der Sperrdatei gebaut. |
-| Lizenz | Copyleft, vorgesehen AGPL-3.0 | Am 22.12.2026 entschieden. Die geplanten Bibliotheken sind nach dem Recherchestand damit vereinbar; bei jedem Bau prüft eine Lizenzprüfung alle Pakete. Einzelheiten in Dokument 05 des Plans. |
+| Lizenz | Copyleft, vorgesehen AGPL-3.0 | Am 22.12.2026 entschieden. Die geplanten Bibliotheken sind nach dem Recherchestand damit vereinbar; ab dem ersten Meilenstein prüft die automatische Prüfung die Lizenzen aller Pakete. Einzelheiten in Dokument 05 des Plans. |
 
 Erst in Stufe 2 kommen dazu: `sepaxml` für SEPA-Dateien, `python-fints` für den direkten Bankzugang, `factur-x` für E-Rechnungen und, nur wahlweise und frühestens im Paket Umsatzsteuer und Gewerbe, ein Java-Hilfsprogramm für die amtliche E-Rechnungs-Prüfung und als Rückfall für den Bankzugang, das nur bei Bedarf startet. EBICS wird in Stufe 1 und 2 nicht eingebaut. Mit dem Java-Helfer stiege das Minimum auf geschätzt 4 GB RAM.
 
@@ -59,7 +59,7 @@ Die Details stehen in den Plandokumenten. Hier die Kurzfassung.
 
 Einen genormten Post-Quantum-Passwort-Hash gibt es nicht. Die Post-Quanten-Standards betreffen Schlüsselaustausch und Signaturen [4]. Ein Quantencomputer kann das Durchprobieren von Passwörtern höchstens quadratisch beschleunigen, und speicherintensive Verfahren erschweren selbst das [5].
 
-Die Umsetzung, der du am 22.12.2026 zugestimmt hast: Argon2id, die erste Wahl von OWASP [1] [3], mit 64 MB Speicher, drei Durchläufen und 256 Bit Ausgabe. Jedes Passwort bekommt einen eigenen zufälligen Salt. Dazu kommt ein Pepper, ein geheimer Schlüssel außerhalb der Datenbank. Die Passwortregeln folgen NIST [2].
+Die Umsetzung, der du am 22.12.2026 zugestimmt hast: Argon2id, die erste Wahl von OWASP [1] [3], mit 64 MiB Speicher, drei Durchläufen, Parallelität 1 und 256 Bit Ausgabe. Jedes Passwort bekommt einen eigenen zufälligen Salt. Dazu kommt ein Pepper, ein geheimer Schlüssel außerhalb der Datenbank. Die Passwortregeln folgen NIST [2].
 
 Echte Post-Quanten-Verfahren setzt der Plan bei der Verbindung ein (TLS mit X25519MLKEM768) und bei den Signaturen der Prüfpunkte (ML-DSA neben Ed25519). Das BSI empfiehlt, solche Verfahren mit klassischen zu kombinieren [8].
 
